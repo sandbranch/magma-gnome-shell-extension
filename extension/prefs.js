@@ -54,6 +54,15 @@ const hex = rgba => '#' + [rgba.red, rgba.green, rgba.blue]
 export default class MagmaPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
+        // GTK's marks are hairlines; these are long enough to see beside the knob.
+        // Scoped to Magma's sliders, and taken away with the window.
+        const css = new Gtk.CssProvider();
+        css.load_from_string(`.magma-marked marks indicator {
+            min-height: 9px; min-width: 2px; background-color: alpha(currentColor, 0.7); }`);
+        Gtk.StyleContext.add_provider_for_display(window.get_display(), css,
+            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
+        window.connect('close-request', () =>
+            Gtk.StyleContext.remove_provider_for_display(window.get_display(), css));
         const page = new Adw.PreferencesPage();
         const handlers = [];
         page.add(this._styleGroup(settings, handlers));
@@ -139,7 +148,10 @@ export default class MagmaPreferences extends ExtensionPreferences {
                 width_request: 300,
             });
             const mark = settings.get_default_value(key).unpack();
+            // Above and below: the knob covers the middle while it sits on the default
+            scale.add_mark(mark, Gtk.PositionType.TOP, null);
             scale.add_mark(mark, Gtk.PositionType.BOTTOM, null);
+            scale.add_css_class('magma-marked');
             const snap = (upper - lower) * 0.02;
             scale.connect('change-value', (_scale, _scroll, value) => {
                 if (Math.abs(value - mark) >= snap)
