@@ -7,6 +7,8 @@
 #   MAGMA_WITH_DING=1           also run Desktop Icons NG, with its Desktop
 #                               folder inside the sandbox
 #   MAGMA_STYLE=radial          the style setting at start
+#   MAGMA_MONITOR=1920x1080     the virtual monitor's size (default 1280x800)
+#   MAGMA_SOUND=FILE            play FILE on a loop instead of the test signal
 #
 # Before Magma starts, a silent PipeWire null sink is made and a test signal
 # (pink noise and a 2 kHz tone) plays into it, and Magma's sink setting points
@@ -34,7 +36,7 @@ glib-compile-schemas "$root/extension/schemas"
 sandbox=$(mktemp -d)
 sink_id=""
 cleanup() {
-    [ -n "${sound:-}" ] && kill "$sound" 2>/dev/null
+    [ -n "${sound:-}" ] && { pkill -P "$sound" 2>/dev/null; kill "$sound" 2>/dev/null; }
     [ -n "$sink_id" ] && pw-cli destroy "$sink_id" >/dev/null
     rm -rf "$sandbox"
 }
@@ -46,9 +48,15 @@ pw-cli create-node adapter "{ factory.name=support.null-audio-sink node.name=$si
 sleep 0.5
 sink_id=$(pw-dump | python3 -c "import json,sys; print(next(o['id'] for o in json.load(sys.stdin)
     if o.get('info',{}).get('props',{}).get('node.name') == '$sink_name'))")
-gst-launch-1.0 -q audiomixer name=mix ! audioconvert ! pipewiresink target-object=$sink_name \
-    audiotestsrc wave=pink-noise volume=0.3 ! mix. \
-    audiotestsrc freq=2000 volume=0.2 ! mix. &
+if [ -n "${MAGMA_SOUND:-}" ]; then
+    file=$(realpath "$MAGMA_SOUND")
+    while gst-launch-1.0 -q playbin uri="file://$file" \
+        audio-sink="pipewiresink target-object=$sink_name"; do :; done &
+else
+    gst-launch-1.0 -q audiomixer name=mix ! audioconvert ! pipewiresink target-object=$sink_name \
+        audiotestsrc wave=pink-noise volume=0.3 ! mix. \
+        audiotestsrc freq=2000 volume=0.2 ! mix. &
+fi
 sound=$!
 
 mkdir -p "$sandbox"/{config,cache,data/gnome-shell/extensions}
@@ -103,7 +111,7 @@ dbus-run-session -- bash -c '
     gsettings set org.gnome.shell.extensions.magma style "$STYLE"
     unset GSETTINGS_SCHEMA_DIR
 
-    gnome-shell --headless --virtual-monitor 1280x800 --wayland --no-x11 \
+    gnome-shell --headless --virtual-monitor ${MAGMA_MONITOR:-1280x800} --wayland --no-x11 \
         --wayland-display magma-test > "$SANDBOX/shell.log" 2>&1 &
     shell=$!
     trap "kill $shell 2>/dev/null; wait $shell 2>/dev/null || true" EXIT

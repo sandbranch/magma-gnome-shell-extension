@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Magma: an audio visualiser behind your windows, for GNOME</title>
+<link rel="preload" href="assets/fonts/cantarell-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/gelasio-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="assets/magma.js">
+<link rel="preload" href="assets/media/loop.mp3" as="fetch" crossorigin>
+<meta name="description" content="A GNOME Shell extension that draws whatever your computer is playing as a moving spectrum on the desktop, underneath your windows. Five styles, in the spirit of GLava. Try it live in your browser.">
+<meta name="theme-color" content="#0d0a10">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Magma: whatever's playing, rising out of your wallpaper">
+<meta property="og:description" content="A GNOME Shell extension that draws whatever your computer is playing as a moving spectrum on the desktop, underneath your windows. Try it live in your browser.">
+<meta property="og:url" content="https://sandbranch.github.io/magma-gnome-shell-extension/">
+<meta property="og:image" content="https://sandbranch.github.io/magma-gnome-shell-extension/assets/media/og.jpg">
+<meta property="og:image:alt" content="Magma's bars rising from the bottom of a GNOME desktop with a starry night wallpaper, behind two windows">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root {
+    --bg: #0d0a10;
+    --bg-raised: #17131b;
+    --window: #1f1c23;
+    --header: #2a2630;
+    --ink: #f1eaee;
+    --ink-soft: #b3a6b0;
+    --ink-faint: #8a7e88;
+    --line: #2f2934;
+    --root: #7b2382;
+    --middle: #e0506b;
+    --tip: #fdc47d;
+    --code-bg: #1a161e;
+    --radius: 12px;
+  }
+
+  /* Served with the page (both OFL, licences in assets/fonts): Cantarell is
+     GNOME's own font; Gelasio is drawn to Georgia's metrics. */
+  @font-face { font-family: 'Cantarell'; font-style: normal; font-weight: 400; font-display: swap;
+    src: url(assets/fonts/cantarell-latin-400-normal.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+  @font-face { font-family: 'Cantarell'; font-style: normal; font-weight: 700; font-display: swap;
+    src: url(assets/fonts/cantarell-latin-700-normal.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+  @font-face { font-family: 'Gelasio'; font-style: normal; font-weight: 400 700; font-display: swap;
+    src: url(assets/fonts/gelasio-latin-wght-normal.woff2) format('woff2-variations'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+  @font-face { font-family: 'Gelasio'; font-style: italic; font-weight: 400 700; font-display: swap;
+    src: url(assets/fonts/gelasio-latin-wght-italic.woff2) format('woff2-variations'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+  @font-face { font-family: 'Cantarell'; font-style: normal; font-weight: 400; font-display: swap;
+    src: url(assets/fonts/cantarell-latin-ext-400-normal.woff2) format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+  @font-face { font-family: 'Cantarell'; font-style: normal; font-weight: 700; font-display: swap;
+    src: url(assets/fonts/cantarell-latin-ext-700-normal.woff2) format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+  @font-face { font-family: 'Gelasio'; font-style: normal; font-weight: 400 700; font-display: swap;
+    src: url(assets/fonts/gelasio-latin-ext-wght-normal.woff2) format('woff2-variations'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 17px/1.65 'Cantarell', 'Noto Sans', system-ui, sans-serif;
+    letter-spacing: 0.005em;
+  }
+  h1, h2, h3 { font-family: 'Gelasio', Georgia, serif; font-weight: 500; line-height: 1.2; margin: 0; }
+  a { color: var(--tip); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  a:hover { text-decoration-thickness: 2px; }
+  :focus-visible { outline: 2px solid var(--tip); outline-offset: 3px; border-radius: 4px; }
+  code, pre { font-family: 'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, monospace; font-size: 0.86em; }
+  :not(pre) > code { background: var(--code-bg); border: 1px solid var(--line); padding: 0.05em 0.35em; border-radius: 5px; }
+  strong { font-weight: 700; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+
+  /* ---- Top ---- */
+  .top {
+    position: absolute; inset: 0 0 auto 0; z-index: 3;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 28px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 700; font-size: 18px; }
+  .brand svg { display: block; }
+  .top nav { display: flex; gap: 26px; }
+  .top nav a { color: var(--ink); text-decoration: none; opacity: 0.85; font-size: 15px; }
+  .top nav a:hover { opacity: 1; text-decoration: underline; }
+
+  /* ---- The desktop ---- */
+  .desk {
+    position: relative;
+    min-height: min(100vh, 900px);
+    background: #120e1c url(assets/media/wallpaper.jpg) center 30% / cover no-repeat;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .desk::before {
+    content: ''; position: absolute; inset: 0; z-index: 0;
+    background: linear-gradient(to bottom, rgba(13,10,16,0.55), rgba(13,10,16,0) 22%, rgba(13,10,16,0) 70%, rgba(13,10,16,0.35));
+  }
+  #stage { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
+  .desk-inner {
+    position: relative; z-index: 2;
+    max-width: 1240px; margin: 0 auto;
+    padding: 96px 28px 300px;
+    display: grid; grid-template-columns: minmax(0, 540px) minmax(0, 420px);
+    justify-content: space-between; align-items: start; gap: 40px;
+  }
+
+  .window {
+    background: var(--window);
+    border-radius: var(--radius);
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.06), 0 2px 4px rgba(0,0,0,0.25), 0 18px 48px rgba(0,0,0,0.45);
+    overflow: hidden;
+  }
+  .window-bar {
+    height: 46px; display: flex; align-items: center; justify-content: center; position: relative;
+    background: var(--header); font-size: 14px; font-weight: 700; color: var(--ink);
+  }
+  .window-bar .dots { position: absolute; right: 12px; display: flex; gap: 10px; }
+  .window-bar .dots i { width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,0.08); display: block; }
+  .window-body { padding: 30px 34px 34px; }
+
+  .intro h1 { font-size: clamp(32px, 3.8vw, 46px); letter-spacing: -0.01em; }
+  .intro p { color: var(--ink-soft); margin: 18px 0 0; font-size: 18px; }
+  .intro p strong { color: var(--ink); }
+  .intro .small { font-size: 15px; color: var(--ink-faint); }
+  .buttons { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+  .button {
+    display: inline-block; padding: 11px 20px; border-radius: 9px; font-weight: 700; font-size: 16px;
+    text-decoration: none; border: 1px solid transparent; cursor: pointer; font-family: inherit;
+  }
+  .button.primary { background: var(--middle); color: #1b0d12; }
+  .button.primary:hover { background: #ea6680; text-decoration: none; }
+  .button.plain { background: transparent; color: var(--ink); border-color: #4a424f; }
+  .button.plain:hover { border-color: #6d6372; }
+
+  /* The preferences window, laid out like Magma's own. */
+  .prefs .window-body { padding: 8px 18px 18px; }
+  .group { margin-top: 16px; }
+  .group h3 { font-family: inherit; font-size: 14px; font-weight: 700; color: var(--ink); margin: 0 0 8px 4px; }
+  .rows { background: #29252d; border-radius: 10px; box-shadow: 0 0 0 1px rgba(255,255,255,0.05); }
+  .row {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    min-height: 50px; padding: 8px 14px; font-size: 15px;
+  }
+  .row + .row { border-top: 1px solid rgba(255,255,255,0.06); }
+  .row[hidden] { display: none; }
+  .row > span { white-space: nowrap; }
+  .segments { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+  .segments button {
+    font: inherit; font-size: 14px; color: var(--ink); background: rgba(255,255,255,0.07);
+    border: 0; border-radius: 7px; padding: 6px 10px; cursor: pointer;
+  }
+  .segments button:hover { background: rgba(255,255,255,0.12); }
+  .segments button[aria-pressed="true"] { background: var(--ink); color: #1d1a20; }
+  input[type=range] { width: 170px; accent-color: var(--middle); }
+  .swatches { display: flex; gap: 8px; }
+  .swatches button {
+    width: 30px; height: 30px; border-radius: 50%; border: 0; cursor: pointer; padding: 0;
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.15);
+  }
+  .swatches button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--window), 0 0 0 4px var(--ink); }
+  input[type=color] {
+    width: 38px; height: 28px; border: 0; padding: 0; background: none; cursor: pointer;
+    border-radius: 6px;
+  }
+  input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+  input[type=color]::-webkit-color-swatch { border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; }
+  input[type=color]::-moz-color-swatch { border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; }
+  .sound-note { font-size: 13px; color: var(--ink-faint); margin: 10px 4px 0; line-height: 1.5; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  .desk-caption {
+    margin: 14px auto 0; max-width: 1240px; padding: 0 28px;
+    font-size: 13px; color: var(--ink-faint);
+  }
+  .desk-caption a { color: inherit; }
+
+  /* ---- Sections ---- */
+  section { padding: 96px 0 0; }
+  section h2 { font-size: clamp(28px, 3vw, 36px); }
+  section .lede { color: var(--ink-soft); max-width: 680px; margin: 14px 0 0; }
+
+  .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-top: 36px; }
+  .tile { margin: 0; }
+  .tile button {
+    display: block; width: 100%; padding: 0; border: 0; cursor: pointer; border-radius: 10px; overflow: hidden;
+    background: #100d14; box-shadow: 0 0 0 1px var(--line);
+  }
+  .tile button:hover { box-shadow: 0 0 0 1px #5a4f5f; }
+  .tile canvas { display: block; width: 100%; aspect-ratio: 4 / 5; }
+  .tile figcaption { font-size: 14px; color: var(--ink-soft); margin-top: 10px; line-height: 1.5; }
+  .tile figcaption strong { color: var(--ink); display: block; font-size: 16px; }
+
+  .films { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; margin-top: 36px; }
+  .films figure { margin: 0; }
+  .films figure:first-child { grid-column: 1 / -1; }
+  .films video { display: block; width: 100%; height: auto; border-radius: 10px; box-shadow: 0 0 0 1px var(--line); background: #000; }
+  .films figcaption { font-size: 14px; color: var(--ink-faint); margin-top: 8px; }
+
+  .install h3 { font-size: 22px; margin-top: 40px; }
+  .install p { color: var(--ink-soft); max-width: 760px; }
+  .install p strong { color: var(--ink); }
+  .command {
+    position: relative; margin: 16px 0;
+    background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px;
+  }
+  .command pre { margin: 0; padding: 16px 92px 16px 18px; overflow-x: auto; color: var(--ink); line-height: 1.55; }
+  .command button {
+    position: absolute; top: 9px; right: 9px; font: inherit; font-size: 13px; font-weight: 700;
+    color: var(--ink); background: rgba(255,255,255,0.08); border: 0; border-radius: 7px; padding: 6px 12px; cursor: pointer;
+  }
+  .command button:hover { background: rgba(255,255,255,0.14); }
+
+  .notes { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; }
+  .notes h2 { font-size: 26px; }
+  .notes p, .notes li { color: var(--ink-soft); }
+  .notes strong { color: var(--ink); }
+  .notes ul { padding-left: 1.1em; margin: 14px 0 0; }
+  .notes li { margin: 0 0 10px; }
+
+  footer { margin-top: 110px; padding: 34px 0 48px; border-top: 1px solid var(--line); color: var(--ink-faint); font-size: 14px; }
+  footer p { margin: 0 0 8px; max-width: 820px; }
+  footer a { color: var(--ink-soft); }
+
+  @media (max-width: 1020px) {
+    .desk-inner { grid-template-columns: minmax(0, 1fr); padding-top: 88px; justify-items: center; }
+    .desk-inner > .window { width: 100%; max-width: 600px; }
+    .tiles { grid-template-columns: repeat(3, 1fr); }
+    .notes { grid-template-columns: 1fr; gap: 24px; }
+  }
+  @media (max-width: 640px) {
+    body { font-size: 16px; }
+    .top { padding: 14px 18px; }
+    .top nav { gap: 16px; }
+    .window-body { padding: 22px 20px 24px; }
+    .tiles { grid-template-columns: repeat(2, 1fr); }
+    .films { grid-template-columns: 1fr; }
+    .row { flex-wrap: wrap; }
+    input[type=range] { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="./" aria-label="Magma">
+    <svg width="26" height="22" viewBox="0 0 26 22" aria-hidden="true">
+      <defs><linearGradient id="mark" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#7b2382"/><stop offset="0.5" stop-color="#e0506b"/><stop offset="1" stop-color="#fdc47d"/></linearGradient></defs>
+      <g fill="url(#mark)"><rect x="0" y="10" width="4" height="12" rx="1"/><rect x="5.5" y="3" width="4" height="19" rx="1"/><rect x="11" y="8" width="4" height="14" rx="1"/><rect x="16.5" y="0" width="4" height="22" rx="1"/><rect x="22" y="13" width="4" height="9" rx="1"/></g>
+    </svg>
+    Magma
+  </a>
+  <nav>
+    <a href="#styles">Styles</a>
+    <a href="#install">Install</a>
+    <a href="https://github.com/sandbranch/magma-gnome-shell-extension">GitHub</a>
+  </nav>
+</header>
+
+<main>
+<div class="desk" id="try">
+  <canvas id="stage" aria-hidden="true"></canvas>
+  <div class="desk-inner">
+    <div class="window intro">
+      <div class="window-bar" aria-hidden="true">Magma<span class="dots"><i></i><i></i><i></i></span></div>
+      <div class="window-body">
+        <h1>Whatever's playing, rising out of your wallpaper.</h1>
+        <p>Magma is a <strong>GNOME Shell extension</strong> that draws your computer's sound as a moving spectrum on the desktop, <strong>underneath your windows</strong>, the way <a href="https://github.com/jarcode-foss/glava">GLava</a> used to on X11.</p>
+        <p>It's doing it behind this window right now. Change a setting on the right and watch.</p>
+        <p class="small">For GNOME Shell 50. Not on extensions.gnome.org yet.</p>
+        <div class="buttons">
+          <a class="button primary" href="#install">Install it</a>
+          <a class="button plain" href="https://github.com/sandbranch/magma-gnome-shell-extension">Source on GitHub</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="window prefs">
+      <div class="window-bar">Magma Preferences<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
+      <div class="window-body">
+        <div class="group">
+          <div class="rows">
+            <div class="row"><span id="style-label">Style</span>
+              <div class="segments" role="group" aria-labelledby="style-label" id="styles-control">
+                <button type="button" data-style="bars">Bars</button>
+                <button type="button" data-style="graph">Graph</button>
+                <button type="button" data-style="wave">Wave</button>
+                <button type="button" data-style="radial">Radial</button>
+                <button type="button" data-style="circle">Circle</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="group">
+          <h3>Position</h3>
+          <div class="rows">
+            <div class="row" data-key="edge"><span id="edge-label">Edge</span>
+              <div class="segments" role="group" aria-labelledby="edge-label" id="edge-control">
+                <button type="button" data-edge="bottom">Bottom</button>
+                <button type="button" data-edge="top">Top</button>
+              </div>
+            </div>
+            <label class="row" data-key="height"><span>Height</span><input type="range" min="0.1" max="1" step="0.01" data-setting="height"></label>
+            <label class="row" data-key="x"><span>Across</span><input type="range" min="0" max="1" step="0.01" data-setting="x"></label>
+            <label class="row" data-key="y"><span>Up and down</span><input type="range" min="0" max="1" step="0.01" data-setting="y"></label>
+            <label class="row" data-key="scale"><span>Size</span><input type="range" min="0.25" max="2" step="0.01" data-setting="scale"></label>
+          </div>
+        </div>
+        <div class="group">
+          <h3>Colours</h3>
+          <div class="rows">
+            <div class="row"><span id="palette-label">Palette</span>
+              <div class="swatches" role="group" aria-labelledby="palette-label" id="palettes"></div>
+            </div>
+            <div class="row"><span>Root, middle, tip</span>
+              <span>
+                <input type="color" data-color="0" aria-label="Root colour">
+                <input type="color" data-color="1" aria-label="Middle colour">
+                <input type="color" data-color="2" aria-label="Tip colour">
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="group">
+          <h3>Sound <span style="font-weight:400;color:var(--ink-faint)">(this page only)</span></h3>
+          <div class="rows">
+            <div class="row"><span id="sound-label">Listen to</span>
+              <div class="segments" role="group" aria-labelledby="sound-label" id="sound-control">
+                <button type="button" data-sound="loop">The loop</button>
+                <button type="button" data-sound="file">A file</button>
+                <button type="button" data-sound="mic">Microphone</button>
+              </div>
+            </div>
+            <div class="row"><span id="hear-label">Hear it</span>
+              <div class="segments"><button type="button" id="hear" aria-pressed="false">Sound off</button></div>
+            </div>
+          </div>
+          <p class="sound-note" id="sound-note">The drawing follows a sixteen-bar loop made for this page, with the sound off. Turn it on to hear it.</p>
+          <input type="file" id="file" accept="audio/*" class="visually-hidden" tabindex="-1">
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<p class="desk-caption">Live in your browser: Magma's own analysis and drawing code, ported to a canvas. Wallpaper: <em>Winter Grand Triangle</em> by Hajime Mizuno, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
+
+<div class="wrap">
+  <section id="styles">
+    <h2>Five styles</h2>
+    <p class="lede">All five listen to the same sound you're hearing (or not hearing) above. Click one to put it on the desktop up there.</p>
+    <div class="tiles">
+      <figure class="tile"><button type="button" data-tile="bars" aria-label="Use bars"><canvas aria-hidden="true"></canvas></button>
+        <figcaption><strong>Bars</strong>One thin bar per pitch, bass on the left, on the bottom edge or hanging from the top.</figcaption></figure>
+      <figure class="tile"><button type="button" data-tile="graph" aria-label="Use graph"><canvas aria-hidden="true"></canvas></button>
+        <figcaption><strong>Graph</strong>The same spectrum as one filled hillside, outlined in its brightest colour.</figcaption></figure>
+      <figure class="tile"><button type="button" data-tile="wave" aria-label="Use wave"><canvas aria-hidden="true"></canvas></button>
+        <figcaption><strong>Wave</strong>The sound wave itself, held still where it crosses zero, so a steady note doesn't crawl.</figcaption></figure>
+      <figure class="tile"><button type="button" data-tile="radial" aria-label="Use radial"><canvas aria-hidden="true"></canvas></button>
+        <figcaption><strong>Radial</strong>A ring of bars, bass at the bottom and treble at the top, mirrored.</figcaption></figure>
+      <figure class="tile"><button type="button" data-tile="circle" aria-label="Use circle"><canvas aria-hidden="true"></canvas></button>
+        <figcaption><strong>Circle</strong>One outline that swells with the sound.</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="real">
+    <h2>On a real GNOME desktop</h2>
+    <p class="lede">The page above is a port. These are screen recordings of the extension itself in GNOME Shell 50, with Text Editor and Calculator open and the same loop playing.</p>
+    <div class="films">
+      <figure><video src="assets/media/bars.mp4" poster="assets/media/bars-poster.webp" muted loop playsinline preload="none" width="1280" height="720"></video><figcaption>Bars, standing on the bottom of the screen.</figcaption></figure>
+      <figure><video src="assets/media/graph.mp4" poster="assets/media/graph-poster.webp" muted loop playsinline preload="none" width="1280" height="720"></video><figcaption>Graph.</figcaption></figure>
+      <figure><video src="assets/media/radial.mp4" poster="assets/media/radial-poster.webp" muted loop playsinline preload="none" width="1280" height="720"></video><figcaption>Radial, in the middle of the screen.</figcaption></figure>
+      <figure><video src="assets/media/wave.mp4" poster="assets/media/wave-poster.webp" muted loop playsinline preload="none" width="1280" height="720"></video><figcaption>Wave. Quiet music makes a quiet wave.</figcaption></figure>
+      <figure><video src="assets/media/circle.mp4" poster="assets/media/circle-poster.webp" muted loop playsinline preload="none" width="1280" height="720"></video><figcaption>Circle, a little larger than its default.</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="install" class="install">
+    <h2>Install</h2>
+    <p>You need GNOME Shell 50. Magma isn't on extensions.gnome.org yet; until it is, any of these works.</p>
+
+    <h3>One line in a terminal</h3>
+    <div class="command"><pre><code>curl -fsSL https://sandbranch.github.io/magma-gnome-shell-extension/install.sh | sh</code></pre><button type="button" data-copy>Copy</button></div>
+    <p>It downloads the latest release, installs it for you alone (no password) and turns it on. If your system is missing something Magma needs, it tells you which package to install. Then <strong>log out and back in</strong>: GNOME Shell only picks up new extensions in a fresh session. Running the same line again updates Magma. <a href="install.sh">Read the script</a> first if you like; it's short.</p>
+
+    <h3>A .deb for Ubuntu and Debian</h3>
+    <p>Download <code>gnome-shell-extension-magma_…_all.deb</code> from the <a href="https://github.com/sandbranch/magma-gnome-shell-extension/releases/latest">latest release</a> and open it with your software installer, or run:</p>
+    <div class="command"><pre><code>sudo apt install ./gnome-shell-extension-magma_*_all.deb</code></pre><button type="button" data-copy>Copy</button></div>
+    <p>That installs Magma for every user on the computer, along with anything it needs. Log out and back in, then turn it on in the <strong>Extensions</strong> app.</p>
+
+    <h3>From source</h3>
+    <div class="command"><pre><code>git clone https://github.com/sandbranch/magma-gnome-shell-extension.git
+cd magma-gnome-shell-extension
+make install</code></pre><button type="button" data-copy>Copy</button></div>
+    <p>Then log out and back in, and turn it on in <strong>Extensions</strong>. The settings are behind the cog next to Magma there.</p>
+  </section>
+
+  <section class="notes">
+    <div>
+      <h2>The microphone icon</h2>
+      <p>GNOME shows a microphone icon whenever any program records sound. To see what you're playing, Magma has to record it, so the icon would be on all day, though Magma never listens to a microphone.</p>
+      <p>So Magma keeps the icon off when <strong>it is the only thing recording</strong>. It only ever records an output. If any other program records anything, the icon comes on as usual. And turning Magma off puts GNOME back exactly as it was. The <a href="https://github.com/sandbranch/magma-gnome-shell-extension#the-microphone-icon">README</a> has the details.</p>
+    </div>
+    <div>
+      <h2>Worth knowing</h2>
+      <ul>
+        <li><strong>It costs some CPU while music plays:</strong> between a tenth and a quarter of one core in a test session on a Ryzen 9 5900X. In silence it stops drawing.</li>
+        <li><strong>Main screen only.</strong> Other monitors show the plain wallpaper.</li>
+        <li><strong>Not in the overview.</strong> The overview shows the wallpaper alone.</li>
+        <li><strong>It listens to your default output,</strong> whichever one is chosen in GNOME's Sound settings.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>
+    <p>Magma is free software under the <a href="https://github.com/sandbranch/magma-gnome-shell-extension/blob/main/LICENSE">GPL, version 3 or later</a>, from <a href="https://sandbranch.github.io/">sandbranch</a>.</p>
+    <p>With thanks to <a href="https://github.com/jarcode-foss/glava">GLava</a> and its contributors, whose styles, gravity and smoothing set out what a desktop visualiser should feel like. Magma is a new program and contains no GLava code.</p>
+    <p>The music on this page is a loop made for it from oscillators and noise; its source is in <a href="https://github.com/sandbranch/magma-gnome-shell-extension/tree/main/tools/loop">tools/loop</a>. Fonts: Cantarell and Gelasio, both under the SIL Open Font License.</p>
+  </footer>
+</div>
+</main>
+
+<script type="module" src="assets/site.js"></script>
+</body>
+</html>
