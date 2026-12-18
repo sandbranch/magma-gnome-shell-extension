@@ -108,7 +108,8 @@ function curve(path, points, closed) {
 }
 
 /* One canvas, drawn in one style. `settings` holds what Magma's preferences
- * hold: style, colors, edge, height, x, y, scale, length (missing: 1). */
+ * hold: style, colors, direction, pinned, height, width, rootX, rootY (the
+ * middle of the root line of bars and graph), x, y, scale. */
 export class Drawing {
     constructor(canvas, settings) {
         this.canvas = canvas;
@@ -159,36 +160,41 @@ export class Drawing {
         return gradient;
     }
 
-    /* A style that stands on an edge draws as if on the bottom edge of a box
-     * `along` wide and `across` tall, from `left` to `left + span`; the
-     * canvas is turned so that this lands on the chosen edge. On the left and
-     * right edges the bass is at the bottom. */
-    _onEdge(ctx, width, height, draw) {
-        const s = this.settings, edge = s.edge;
-        const side = edge === 'left' || edge === 'right';
-        const along = side ? height : width, across = side ? width : height;
-        const span = along * (s.length ?? 1);
-        const centre = side ? (1 - s.y) * height : s.x * width;
+    /* Bars and graph grow from a root line, placed anywhere by its middle
+     * (rootX, rootY), or pinned to the edge they grow away from, and growing up, down, left or right. They draw as if
+     * growing up from y = 0, along x from `from` to `from + span`, at most
+     * `tall` high; the canvas is turned so that this lands where it should.
+     * Going left or right, the bass is at the bottom. */
+    _rooted(ctx, width, height, draw) {
+        const s = this.settings, direction = s.direction ?? 'up';
+        const side = direction === 'left' || direction === 'right';
+        const span = (side ? height : width) * (s.width ?? 1);
+        const tall = (side ? width : height) * s.height;
         ctx.save();
-        if (edge === 'top') {
-            ctx.translate(0, height);
+        let x = s.rootX ?? 0.5, y = s.rootY ?? 1;
+        if (s.pinned ?? true) {
+            if (side)
+                x = direction === 'right' ? 0 : 1;
+            else
+                y = direction === 'down' ? 0 : 1;
+        }
+        ctx.translate(x * width, y * height);
+        if (direction === 'down') {
             ctx.scale(1, -1);
-        } else if (edge === 'left') {
-            ctx.translate(width, height);
+        } else if (direction === 'right') {
             ctx.rotate(Math.PI / 2);
             ctx.scale(-1, 1);
-        } else if (edge === 'right') {
-            ctx.translate(0, height);
+        } else if (direction === 'left') {
             ctx.rotate(-Math.PI / 2);
         }
-        draw(centre - span / 2, span, across);
+        draw(-span / 2, span, tall);
         ctx.restore();
     }
 
-    // How many levels bars and graph have, from the length of their edge.
+    // How many levels bars and graph have, from the length of their root line.
     _count(width, height) {
-        const s = this.settings, side = s.edge === 'left' || s.edge === 'right';
-        return (side ? height : width) * (s.length ?? 1);
+        const s = this.settings, side = s.direction === 'left' || s.direction === 'right';
+        return (side ? height : width) * (s.width ?? 1);
     }
 
     _centre(width, height) {
@@ -198,39 +204,37 @@ export class Drawing {
 
     _bars(ctx, width, height) {
         const pitch = 6, bar = 5;
-        this._onEdge(ctx, width, height, (from, span, across) => {
-            const tall = across * this.settings.height;
+        this._rooted(ctx, width, height, (from, span, tall) => {
             const left = from + (span - this._shown.length * pitch) / 2;
             const path = new Path2D();
             this._shown.forEach((level, i) => {
                 const h = level * tall;
                 if (h >= 1)
-                    path.rect(left + i * pitch, across - h, bar, h);
+                    path.rect(left + i * pitch, -h, bar, h);
             });
-            ctx.fillStyle = this._gradient(ctx.createLinearGradient(0, across, 0, across - tall), this._stops);
+            ctx.fillStyle = this._gradient(ctx.createLinearGradient(0, 0, 0, -tall), this._stops);
             ctx.fill(path);
         });
     }
 
     _graph(ctx, width, height) {
         const n = this._shown.length;
-        this._onEdge(ctx, width, height, (from, span, across) => {
-            const tall = across * this.settings.height;
-            const points = Array.from(this._shown, (level, i) => [from + i * span / (n - 1), across - level * tall]);
+        this._rooted(ctx, width, height, (from, span, tall) => {
+            const points = Array.from(this._shown, (level, i) => [from + i * span / (n - 1), -level * tall]);
             const area = new Path2D();
-            area.moveTo(from, across);
+            area.moveTo(from, 0);
             curve(area, points, false);
-            area.lineTo(from + span, across);
+            area.lineTo(from + span, 0);
             area.closePath();
-            const edge = new Path2D();
-            edge.moveTo(...points[0]);
-            curve(edge, points, false);
-            ctx.fillStyle = this._gradient(ctx.createLinearGradient(0, across, 0, across - tall), this._stops);
+            const outline = new Path2D();
+            outline.moveTo(...points[0]);
+            curve(outline, points, false);
+            ctx.fillStyle = this._gradient(ctx.createLinearGradient(0, 0, 0, -tall), this._stops);
             ctx.fill(area);
             ctx.strokeStyle = this.settings.colors[2];
             ctx.lineWidth = 2;
             ctx.lineJoin = ctx.lineCap = 'round';
-            ctx.stroke(edge);
+            ctx.stroke(outline);
         });
     }
 

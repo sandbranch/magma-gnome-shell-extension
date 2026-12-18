@@ -19,15 +19,24 @@ const STYLES = [
     ['circle', () => _('Circle')],
 ];
 
-// Which position rows each style uses; bars and graph place themselves along
-// their edge, across for top and bottom, up and down for left and right.
+// Which position rows each style uses. Bars and graph are placed by the
+// middle of their root line, radial and circle by their centre.
 const POSITION = {
-    edge: ['bars', 'graph'],
+    direction: ['bars', 'graph'],
+    pinned: ['bars', 'graph'],
     height: ['bars', 'graph', 'wave'],
-    length: ['bars', 'graph'],
-    'position-x': ['radial', 'circle', 'bars:bottom', 'graph:bottom', 'bars:top', 'graph:top'],
-    'position-y': ['radial', 'circle', 'wave', 'bars:left', 'graph:left', 'bars:right', 'graph:right'],
+    width: ['bars', 'graph'],
+    'root-x': ['bars', 'graph'],
+    'root-y': ['bars', 'graph'],
+    'position-x': ['radial', 'circle'],
+    'position-y': ['radial', 'circle', 'wave'],
     scale: ['radial', 'circle'],
+};
+
+// The screen edge each direction grows away from, as [key, value]: where the
+// root line sits when it stands on that edge.
+const STANDS_ON = {
+    up: ['root-y', 1], down: ['root-y', 0], right: ['root-x', 0], left: ['root-x', 1],
 };
 
 // Root, middle and tip.
@@ -56,7 +65,7 @@ export default class MagmaPreferences extends ExtensionPreferences {
     }
 
     // A list to pick one of `choices`, [id, label] pairs, for a string key.
-    _choice(settings, handlers, key, title, choices) {
+    _choice(settings, handlers, key, title, choices, chosen = id => settings.set_string(key, id)) {
         const row = new Adw.ComboRow({
             title,
             model: Gtk.StringList.new(choices.map(([, label]) => label)),
@@ -65,7 +74,10 @@ export default class MagmaPreferences extends ExtensionPreferences {
             row.selected = Math.max(0, choices.findIndex(([id]) => id === settings.get_string(key)));
         };
         show();
-        row.connect('notify::selected', () => settings.set_string(key, choices[row.selected][0]));
+        row.connect('notify::selected', () => {
+            if (choices[row.selected][0] !== settings.get_string(key))
+                chosen(choices[row.selected][0]);
+        });
         handlers.push(settings.connect(`changed::${key}`, show));
         return row;
     }
@@ -87,13 +99,38 @@ export default class MagmaPreferences extends ExtensionPreferences {
         const group = new Adw.PreferencesGroup({title: _('Position')});
         const rows = {};
 
-        rows.edge = this._choice(settings, handlers, 'edge', _('Edge'),
-            [['bottom', _('Bottom')], ['top', _('Top')], ['left', _('Left')], ['right', _('Right')]]);
+        // A new direction always starts from its edge: the root line goes
+        // back onto the edge it grows away from, keeping its width, and from
+        // there it can be moved again. Turning between up/down and
+        // left/right, it is also centred along its new edge.
+        rows.direction = this._choice(settings, handlers, 'direction', _('Direction'),
+            [['up', _('Up')], ['down', _('Down')], ['left', _('Left')], ['right', _('Right')]],
+            direction => {
+                const [oldKey] = STANDS_ON[settings.get_string('direction')];
+                const [key, value] = STANDS_ON[direction];
+                if (key !== oldKey)
+                    settings.set_double(oldKey, 0.5);
+                settings.set_double(key, value);
+                settings.set_string('direction', direction);
+            });
+
+        // Pinned, the line stays on its edge whatever the screen size, and
+        // only the slider along the edge shows. Let go, it starts from the
+        // edge and the slider away from it shows too.
+        rows.pinned = new Adw.SwitchRow({
+            title: _('Stand on the edge'),
+            subtitle: _('Off: place the root line anywhere on the screen'),
+        });
+        settings.bind('pinned', rows.pinned, 'active', Gio.SettingsBindFlags.DEFAULT);
+        rows.pinned.connect('notify::active', () => {
+            const [key, value] = STANDS_ON[settings.get_string('direction')];
+            settings.set_double(key, value);
+        });
 
         // Sliders bound to the settings both ways, so each change shows on
         // the desktop as it is made.
-        // Each has a mark at its default (the middle, for Across and Up and
-        // down) and snaps onto it when dragged close, so it is easy to get
+        // Each has a mark at its default (the middle for most, the bottom
+        // for the root line's Up and down) and snaps onto it when dragged close, so it is easy to get
         // back. One width for all, so the marks line up.
         const slider = (key, title, lower, upper) => {
             const scale = new Gtk.Scale({
@@ -116,22 +153,26 @@ export default class MagmaPreferences extends ExtensionPreferences {
             rows[key] = row;
         };
         slider('height', _('Height'), 0.1, 1);
-        slider('length', _('Length'), 0.1, 1);
+        slider('width', _('Width'), 0.1, 1);
+        slider('root-x', _('Across'), 0, 1);
+        slider('root-y', _('Up and down'), 0, 1);
         slider('position-x', _('Across'), 0, 1);
         slider('position-y', _('Up and down'), 0, 1);
         slider('scale', _('Size'), 0.25, 2);
 
-        for (const key of ['edge', 'height', 'length', 'position-x', 'position-y', 'scale'])
+        for (const key of ['direction', 'pinned', 'width', 'height', 'root-x', 'root-y', 'position-x', 'position-y', 'scale'])
             group.add(rows[key]);
         const showRows = () => {
             const style = settings.get_string('style');
-            const onEdge = `${style}:${settings.get_string('edge')}`;
             for (const [key, styles] of Object.entries(POSITION))
-                rows[key].visible = styles.includes(style) || styles.includes(onEdge);
+                rows[key].visible = styles.includes(style);
+            // Pinned, the coordinate away from the edge is not used.
+            if (settings.get_boolean('pinned'))
+                rows[STANDS_ON[settings.get_string('direction')][0]].visible = false;
         };
         showRows();
-        handlers.push(settings.connect('changed::style', showRows));
-        handlers.push(settings.connect('changed::edge', showRows));
+        for (const key of ['style', 'direction', 'pinned'])
+            handlers.push(settings.connect(`changed::${key}`, showRows));
         return group;
     }
 

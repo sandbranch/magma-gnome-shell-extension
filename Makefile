@@ -37,7 +37,7 @@ check:
 	tools/try-shell tools/checks/styles.sh
 	tools/try-shell tools/checks/prefs.sh
 	tools/try-shell tools/checks/position.sh
-	tools/try-shell tools/checks/edges.sh
+	tools/try-shell tools/checks/directions.sh
 	tools/try-shell tools/checks/silence.sh
 
 clean:

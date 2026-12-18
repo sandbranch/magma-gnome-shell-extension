@@ -154,19 +154,25 @@ async function useMicrophone() {
 // ---- Settings, the preferences window ----
 
 const settings = {
-    style: 'bars', colors: [...PALETTES.magma], edge: 'bottom',
-    height: 0.55, x: 0.5, y: 0.62, scale: 1, length: 1,
+    style: 'bars', colors: [...PALETTES.magma], direction: 'up', pinned: true,
+    height: 0.55, width: 1, rootX: 0.5, rootY: 1, x: 0.5, y: 0.62, scale: 1,
 };
 
 // Which position rows each style uses, as in Magma's preferences.
 const POSITION = {
-    edge: ['bars', 'graph'],
+    direction: ['bars', 'graph'],
+    pinned: ['bars', 'graph'],
     height: ['bars', 'graph', 'wave'],
-    length: ['bars', 'graph'],
-    x: ['radial', 'circle', 'bars:bottom', 'graph:bottom', 'bars:top', 'graph:top'],
-    y: ['radial', 'circle', 'wave', 'bars:left', 'graph:left', 'bars:right', 'graph:right'],
+    width: ['bars', 'graph'],
+    rootX: ['bars', 'graph'],
+    rootY: ['bars', 'graph'],
+    x: ['radial', 'circle'],
+    y: ['radial', 'circle', 'wave'],
     scale: ['radial', 'circle'],
 };
+
+// The screen edge each direction grows away from, as in Magma's preferences.
+const STANDS_ON = {up: ['rootY', 1], down: ['rootY', 0], right: ['rootX', 0], left: ['rootX', 1]};
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
@@ -189,11 +195,14 @@ function note(text) {
 function show() {
     for (const b of $$('[data-style]'))
         b.setAttribute('aria-pressed', b.dataset.style === settings.style);
-    for (const b of $$('[data-edge]'))
-        b.setAttribute('aria-pressed', b.dataset.edge === settings.edge);
+    for (const b of $$('[data-direction]'))
+        b.setAttribute('aria-pressed', b.dataset.direction === settings.direction);
     for (const [key, styles] of Object.entries(POSITION))
-        $(`.row[data-key="${key}"]`).hidden =
-            !styles.includes(settings.style) && !styles.includes(`${settings.style}:${settings.edge}`);
+        $(`.row[data-key="${key}"]`).hidden = !styles.includes(settings.style);
+    // Pinned, the coordinate away from the edge is not used.
+    if (settings.pinned)
+        $(`.row[data-key="${STANDS_ON[settings.direction][0]}"]`).hidden = true;
+    $('#pinned').checked = settings.pinned;
     for (const input of $$('[data-setting]'))
         input.value = settings[input.dataset.setting];
     for (const b of $$('[data-palette]'))
@@ -223,12 +232,26 @@ $('#styles-control').addEventListener('click', event => {
         show();
     }
 });
-$('#edge-control').addEventListener('click', event => {
-    const edge = event.target.dataset?.edge;
-    if (edge) {
-        settings.edge = edge;
-        show();
-    }
+// A new direction always starts from its edge, keeping its width, as in
+// Magma's preferences; turning between up/down and left/right also centres
+// the line along its new edge.
+$('#direction-control').addEventListener('click', event => {
+    const direction = event.target.dataset?.direction;
+    if (!direction || direction === settings.direction)
+        return;
+    const [oldKey] = STANDS_ON[settings.direction];
+    const [key, value] = STANDS_ON[direction];
+    if (key !== oldKey)
+        settings[oldKey] = 0.5;
+    settings[key] = value;
+    settings.direction = direction;
+    show();
+});
+$('#pinned').addEventListener('change', event => {
+    settings.pinned = event.target.checked;
+    const [key, value] = STANDS_ON[settings.direction];
+    settings[key] = value;
+    show();
 });
 // Each slider snaps onto its mark (Magma's default) when dragged close, as in
 // Magma's preferences.
@@ -285,7 +308,7 @@ const tiles = $$('.tile canvas').map((canvas, i) => {
     const style = canvas.parentElement.dataset.tile;
     const colors = [PALETTES.magma, PALETTES.ocean, PALETTES.ice, PALETTES.forest, PALETTES.mono][i];
     return new Drawing(canvas, {
-        style, colors: [...colors], edge: 'bottom',
+        style, colors: [...colors], direction: 'up', pinned: true,
         height: style === 'wave' ? 0.9 : 0.6, x: 0.5, y: 0.5, scale: 1.25,
     });
 });

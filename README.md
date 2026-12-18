@@ -93,9 +93,10 @@ Open them with the cog next to Magma in **Extensions**, or with
 the desktop as you make it.
 
 - **Style:** bars, graph, wave, radial or circle.
-- **Position:** bars and graph stand on the bottom edge or hang from the
-  top, as tall as you like. Radial and circle go anywhere on the screen, at
-  any size. The wave sits at any height.
+- **Position:** bars and graph grow up, down, left or right from a line
+  you place anywhere on the screen, as wide and as tall as you like. By
+  default they stand on the bottom edge. Radial and circle go anywhere on
+  the screen, at any size. The wave sits at any height.
 - **Colours:** three, from the root of the drawing to its tip. Pick your own
   or start from a palette: Magma, Ocean, Forest, Ice or Mono.
 

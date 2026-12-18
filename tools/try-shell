@@ -36,6 +36,10 @@ glib-compile-schemas "$root/extension/schemas"
 sandbox=$(mktemp -d)
 sink_id=""
 cleanup() {
+    # Every step, even when one fails: under set -e, pkill finding no
+    # children (the tone player has none) used to end cleanup there, leaving
+    # the player and the test sink behind.
+    set +e
     [ -n "${sound:-}" ] && { pkill -P "$sound" 2>/dev/null; kill "$sound" 2>/dev/null; }
     [ -n "$sink_id" ] && pw-cli destroy "$sink_id" >/dev/null
     rm -rf "$sandbox"
