@@ -42,7 +42,9 @@ cleanup() {
     set +e
     [ -n "${sound:-}" ] && { pkill -P "$sound" 2>/dev/null; kill "$sound" 2>/dev/null; }
     [ -n "$sink_id" ] && pw-cli destroy "$sink_id" >/dev/null
-    rm -rf "$sandbox"
+    # The nested document portal mounts $sandbox/run/doc; it may still be there
+    fusermount3 -uz "$sandbox/run/doc" 2>/dev/null
+    rm -rf "$sandbox" 2>/dev/null || { sleep 1; rm -rf "$sandbox"; }
 }
 trap cleanup EXIT
 trap "exit 1" INT TERM
