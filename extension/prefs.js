@@ -53,19 +53,25 @@ export default class MagmaPreferences extends ExtensionPreferences {
         window.connect('close-request', () => handlers.forEach(id => settings.disconnect(id)));
     }
 
-    _styleGroup(settings, handlers) {
-        const group = new Adw.PreferencesGroup();
+    // A list to pick one of `choices`, [id, label] pairs, for a string key.
+    _choice(settings, handlers, key, title, choices) {
         const row = new Adw.ComboRow({
-            title: _('Style'),
-            model: Gtk.StringList.new(STYLES.map(([, label]) => label())),
+            title,
+            model: Gtk.StringList.new(choices.map(([, label]) => label)),
         });
         const show = () => {
-            row.selected = Math.max(0, STYLES.findIndex(([id]) => id === settings.get_string('style')));
+            row.selected = Math.max(0, choices.findIndex(([id]) => id === settings.get_string(key)));
         };
         show();
-        row.connect('notify::selected', () => settings.set_string('style', STYLES[row.selected][0]));
-        handlers.push(settings.connect('changed::style', show));
-        group.add(row);
+        row.connect('notify::selected', () => settings.set_string(key, choices[row.selected][0]));
+        handlers.push(settings.connect(`changed::${key}`, show));
+        return row;
+    }
+
+    _styleGroup(settings, handlers) {
+        const group = new Adw.PreferencesGroup();
+        group.add(this._choice(settings, handlers, 'style', _('Style'),
+            STYLES.map(([id, label]) => [id, label()])));
         return group;
     }
 
@@ -73,18 +79,8 @@ export default class MagmaPreferences extends ExtensionPreferences {
         const group = new Adw.PreferencesGroup({title: _('Position')});
         const rows = {};
 
-        const edges = [['bottom', _('Bottom')], ['top', _('Top')]];
-        const edge = new Adw.ComboRow({
-            title: _('Edge'),
-            model: Gtk.StringList.new(edges.map(([, label]) => label)),
-        });
-        const showEdge = () => {
-            edge.selected = Math.max(0, edges.findIndex(([id]) => id === settings.get_string('edge')));
-        };
-        showEdge();
-        edge.connect('notify::selected', () => settings.set_string('edge', edges[edge.selected][0]));
-        handlers.push(settings.connect('changed::edge', showEdge));
-        rows.edge = edge;
+        rows.edge = this._choice(settings, handlers, 'edge', _('Edge'),
+            [['bottom', _('Bottom')], ['top', _('Top')]]);
 
         // Sliders bound to the settings both ways, so each change shows on
         // the desktop as it is made.

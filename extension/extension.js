@@ -48,7 +48,7 @@ export default class MagmaExtension extends Extension {
 
     _stop() {
         this._window?.disconnectObject(this);
-        this._client?.get_subprocess()?.force_exit();
+        this._client.get_subprocess().force_exit();
         this._client = this._window = this._actor = null;
     }
 
@@ -58,8 +58,9 @@ export default class MagmaExtension extends Extension {
      * so the indicator is kept off when it is the only stream recording. Any
      * other stream at all, and the shell's own decision stands. */
     _hideOwnCapture() {
+        // Quick settings add their indicators asynchronously, after an await.
         const input = Main.panel.statusArea.quickSettings._volumeInput?._input;
-        if (!input || this._input)
+        if (!input)
             return;
         this._input = input;
         input._maybeShowInput = () => {
@@ -83,7 +84,7 @@ export default class MagmaExtension extends Extension {
     }
 
     _adopt(window) {
-        if (!this._client?.owns_window(window))
+        if (!this._client.owns_window(window))
             return;
         this._window = window;
         window.set_type(Meta.WindowType.DESKTOP);
@@ -118,8 +119,10 @@ export default class MagmaExtension extends Extension {
         if (!this._actor)
             return;
         const group = global.window_group;
+        // The group also holds the background, which is not a window.
         const desktop = group.get_children().find(actor => actor !== this._actor &&
-            actor.get_meta_window?.()?.get_window_type() === Meta.WindowType.DESKTOP);
+            actor instanceof Meta.WindowActor &&
+            actor.meta_window.get_window_type() === Meta.WindowType.DESKTOP);
         if (desktop)
             group.set_child_below_sibling(this._actor, desktop);
     }
