@@ -108,7 +108,7 @@ function curve(path, points, closed) {
 }
 
 /* One canvas, drawn in one style. `settings` holds what Magma's preferences
- * hold: style, colors, edge, height, x, y, scale. */
+ * hold: style, colors, edge, height, x, y, scale, length (missing: 1). */
 export class Drawing {
     constructor(canvas, settings) {
         this.canvas = canvas;
@@ -140,7 +140,7 @@ export class Drawing {
         const {width, height} = this, ctx = this._ctx, s = this.settings;
         ctx.clearRect(0, 0, width, height);
         const count = {
-            bars: Math.floor(width / 6), graph: Math.floor(width / 10) + 1,
+            bars: Math.floor(this._count(width, height) / 6), graph: Math.floor(this._count(width, height) / 10) + 1,
             radial: 80, circle: 90, wave: 0,
         }[s.style];
         this._resize(count);
@@ -159,14 +159,36 @@ export class Drawing {
         return gradient;
     }
 
-    _onEdge(ctx, height, draw) {
+    /* A style that stands on an edge draws as if on the bottom edge of a box
+     * `along` wide and `across` tall, from `left` to `left + span`; the
+     * canvas is turned so that this lands on the chosen edge. On the left and
+     * right edges the bass is at the bottom. */
+    _onEdge(ctx, width, height, draw) {
+        const s = this.settings, edge = s.edge;
+        const side = edge === 'left' || edge === 'right';
+        const along = side ? height : width, across = side ? width : height;
+        const span = along * (s.length ?? 1);
+        const centre = side ? (1 - s.y) * height : s.x * width;
         ctx.save();
-        if (this.settings.edge === 'top') {
+        if (edge === 'top') {
             ctx.translate(0, height);
             ctx.scale(1, -1);
+        } else if (edge === 'left') {
+            ctx.translate(width, height);
+            ctx.rotate(Math.PI / 2);
+            ctx.scale(-1, 1);
+        } else if (edge === 'right') {
+            ctx.translate(0, height);
+            ctx.rotate(-Math.PI / 2);
         }
-        draw();
+        draw(centre - span / 2, span, across);
         ctx.restore();
+    }
+
+    // How many levels bars and graph have, from the length of their edge.
+    _count(width, height) {
+        const s = this.settings, side = s.edge === 'left' || s.edge === 'right';
+        return (side ? height : width) * (s.length ?? 1);
     }
 
     _centre(width, height) {
@@ -175,33 +197,35 @@ export class Drawing {
     }
 
     _bars(ctx, width, height) {
-        const pitch = 6, bar = 5, tall = height * this.settings.height;
-        const left = (width - this._shown.length * pitch) / 2;
-        const path = new Path2D();
-        this._shown.forEach((level, i) => {
-            const h = level * tall;
-            if (h >= 1)
-                path.rect(left + i * pitch, height - h, bar, h);
-        });
-        this._onEdge(ctx, height, () => {
-            ctx.fillStyle = this._gradient(ctx.createLinearGradient(0, height, 0, height - tall), this._stops);
+        const pitch = 6, bar = 5;
+        this._onEdge(ctx, width, height, (from, span, across) => {
+            const tall = across * this.settings.height;
+            const left = from + (span - this._shown.length * pitch) / 2;
+            const path = new Path2D();
+            this._shown.forEach((level, i) => {
+                const h = level * tall;
+                if (h >= 1)
+                    path.rect(left + i * pitch, across - h, bar, h);
+            });
+            ctx.fillStyle = this._gradient(ctx.createLinearGradient(0, across, 0, across - tall), this._stops);
             ctx.fill(path);
         });
     }
 
     _graph(ctx, width, height) {
-        const tall = height * this.settings.height, n = this._shown.length;
-        const points = Array.from(this._shown, (level, i) => [i * width / (n - 1), height - level * tall]);
-        const area = new Path2D();
-        area.moveTo(0, height);
-        curve(area, points, false);
-        area.lineTo(width, height);
-        area.closePath();
-        const edge = new Path2D();
-        edge.moveTo(...points[0]);
-        curve(edge, points, false);
-        this._onEdge(ctx, height, () => {
-            ctx.fillStyle = this._gradient(ctx.createLinearGradient(0, height, 0, height - tall), this._stops);
+        const n = this._shown.length;
+        this._onEdge(ctx, width, height, (from, span, across) => {
+            const tall = across * this.settings.height;
+            const points = Array.from(this._shown, (level, i) => [from + i * span / (n - 1), across - level * tall]);
+            const area = new Path2D();
+            area.moveTo(from, across);
+            curve(area, points, false);
+            area.lineTo(from + span, across);
+            area.closePath();
+            const edge = new Path2D();
+            edge.moveTo(...points[0]);
+            curve(edge, points, false);
+            ctx.fillStyle = this._gradient(ctx.createLinearGradient(0, across, 0, across - tall), this._stops);
             ctx.fill(area);
             ctx.strokeStyle = this.settings.colors[2];
             ctx.lineWidth = 2;

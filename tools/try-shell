@@ -41,6 +41,7 @@ cleanup() {
     rm -rf "$sandbox"
 }
 trap cleanup EXIT
+trap "exit 1" INT TERM
 
 pw-cli create-node adapter "{ factory.name=support.null-audio-sink node.name=$sink_name
     media.class=Audio/Sink object.linger=true priority.session=0 priority.driver=0

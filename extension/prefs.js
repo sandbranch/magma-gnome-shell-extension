@@ -19,12 +19,14 @@ const STYLES = [
     ['circle', () => _('Circle')],
 ];
 
-// Which position rows each style uses.
+// Which position rows each style uses; bars and graph place themselves along
+// their edge, across for top and bottom, up and down for left and right.
 const POSITION = {
     edge: ['bars', 'graph'],
     height: ['bars', 'graph', 'wave'],
-    'position-x': ['radial', 'circle'],
-    'position-y': ['radial', 'circle', 'wave'],
+    length: ['bars', 'graph'],
+    'position-x': ['radial', 'circle', 'bars:bottom', 'graph:bottom', 'bars:top', 'graph:top'],
+    'position-y': ['radial', 'circle', 'wave', 'bars:left', 'graph:left', 'bars:right', 'graph:right'],
     scale: ['radial', 'circle'],
 };
 
@@ -72,6 +74,12 @@ export default class MagmaPreferences extends ExtensionPreferences {
         const group = new Adw.PreferencesGroup();
         group.add(this._choice(settings, handlers, 'style', _('Style'),
             STYLES.map(([id, label]) => [id, label()])));
+        const hide = new Adw.SwitchRow({
+            title: _('Hide when silent'),
+            subtitle: _('Shows nothing while nothing plays, after a moment of quiet'),
+        });
+        settings.bind('hide-when-silent', hide, 'active', Gio.SettingsBindFlags.DEFAULT);
+        group.add(hide);
         return group;
     }
 
@@ -80,15 +88,27 @@ export default class MagmaPreferences extends ExtensionPreferences {
         const rows = {};
 
         rows.edge = this._choice(settings, handlers, 'edge', _('Edge'),
-            [['bottom', _('Bottom')], ['top', _('Top')]]);
+            [['bottom', _('Bottom')], ['top', _('Top')], ['left', _('Left')], ['right', _('Right')]]);
 
         // Sliders bound to the settings both ways, so each change shows on
         // the desktop as it is made.
+        // Each has a mark at its default (the middle, for Across and Up and
+        // down) and snaps onto it when dragged close, so it is easy to get
+        // back. One width for all, so the marks line up.
         const slider = (key, title, lower, upper) => {
             const scale = new Gtk.Scale({
                 adjustment: new Gtk.Adjustment({lower, upper, step_increment: 0.01, page_increment: 0.1}),
-                draw_value: false, hexpand: true, valign: Gtk.Align.CENTER,
-                width_request: 220,
+                draw_value: false, valign: Gtk.Align.CENTER,
+                width_request: 300,
+            });
+            const mark = settings.get_default_value(key).unpack();
+            scale.add_mark(mark, Gtk.PositionType.BOTTOM, null);
+            const snap = (upper - lower) * 0.02;
+            scale.connect('change-value', (_scale, _scroll, value) => {
+                if (Math.abs(value - mark) >= snap)
+                    return false;
+                scale.adjustment.value = mark;
+                return true;
             });
             settings.bind(key, scale.adjustment, 'value', Gio.SettingsBindFlags.DEFAULT);
             const row = new Adw.ActionRow({title});
@@ -96,19 +116,22 @@ export default class MagmaPreferences extends ExtensionPreferences {
             rows[key] = row;
         };
         slider('height', _('Height'), 0.1, 1);
+        slider('length', _('Length'), 0.1, 1);
         slider('position-x', _('Across'), 0, 1);
         slider('position-y', _('Up and down'), 0, 1);
         slider('scale', _('Size'), 0.25, 2);
 
-        for (const key of ['edge', 'height', 'position-x', 'position-y', 'scale'])
+        for (const key of ['edge', 'height', 'length', 'position-x', 'position-y', 'scale'])
             group.add(rows[key]);
         const showRows = () => {
             const style = settings.get_string('style');
+            const onEdge = `${style}:${settings.get_string('edge')}`;
             for (const [key, styles] of Object.entries(POSITION))
-                rows[key].visible = styles.includes(style);
+                rows[key].visible = styles.includes(style) || styles.includes(onEdge);
         };
         showRows();
         handlers.push(settings.connect('changed::style', showRows));
+        handlers.push(settings.connect('changed::edge', showRows));
         return group;
     }
 

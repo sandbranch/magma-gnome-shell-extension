@@ -296,12 +296,19 @@
               <div class="segments" role="group" aria-labelledby="edge-label" id="edge-control">
                 <button type="button" data-edge="bottom">Bottom</button>
                 <button type="button" data-edge="top">Top</button>
+                <button type="button" data-edge="left">Left</button>
+                <button type="button" data-edge="right">Right</button>
               </div>
             </div>
-            <label class="row" data-key="height"><span>Height</span><input type="range" min="0.1" max="1" step="0.01" data-setting="height"></label>
-            <label class="row" data-key="x"><span>Across</span><input type="range" min="0" max="1" step="0.01" data-setting="x"></label>
-            <label class="row" data-key="y"><span>Up and down</span><input type="range" min="0" max="1" step="0.01" data-setting="y"></label>
-            <label class="row" data-key="scale"><span>Size</span><input type="range" min="0.25" max="2" step="0.01" data-setting="scale"></label>
+            <label class="row" data-key="height"><span>Height</span><input type="range" min="0.1" max="1" step="0.01" data-setting="height" data-mark="0.45" list="mark-height"></label>
+            <label class="row" data-key="length"><span>Length</span><input type="range" min="0.1" max="1" step="0.01" data-setting="length" data-mark="1" list="mark-length"></label>
+            <label class="row" data-key="x"><span>Across</span><input type="range" min="0" max="1" step="0.01" data-setting="x" data-mark="0.5" list="mark-middle"></label>
+                        <label class="row" data-key="y"><span>Up and down</span><input type="range" min="0" max="1" step="0.01" data-setting="y" data-mark="0.5" list="mark-middle"></label>
+            <label class="row" data-key="scale"><span>Size</span><input type="range" min="0.25" max="2" step="0.01" data-setting="scale" data-mark="1" list="mark-size"></label>
+            <datalist id="mark-height"><option value="0.45"></option></datalist>
+            <datalist id="mark-middle"><option value="0.5"></option></datalist>
+            <datalist id="mark-length"><option value="1"></option></datalist>
+            <datalist id="mark-size"><option value="1"></option></datalist>
           </div>
         </div>
         <div class="group">

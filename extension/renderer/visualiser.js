@@ -13,6 +13,8 @@ import Gtk from 'gi://Gtk?version=4.0';
 import {SIZE, QUIET, levels} from './listener.js';
 
 const GRAVITY = 1.4;         // full heights per second that a level falls
+const HOLD = 2;              // seconds of silence before hide-when-silent fades out
+const FADE = 0.5;            // seconds the fade takes
 
 const point = (x, y) => new Graphene.Point({x, y});
 const rect = (x, y, width, height) =>
@@ -58,7 +60,12 @@ class Visualiser extends Gtk.Widget {
             this.queue_draw();
         });
         settings.connect('changed::style', () => this.wake());
-        for (const key of ['edge', 'height', 'position-x', 'position-y', 'scale'])
+        settings.connect('changed::hide-when-silent', () => {
+            this._heard = 0;
+            this.queue_draw();
+            this.wake();
+        });
+        for (const key of ['edge', 'height', 'length', 'position-x', 'position-y', 'scale'])
             settings.connect(`changed::${key}`, () => this.queue_draw());
     }
 
@@ -90,13 +97,28 @@ class Visualiser extends Gtk.Widget {
             return;
         this._last = 0;
         this._tick = this.add_tick_callback((_widget, clock) => {
-            const moving = this._advance(clock.get_frame_time());
+            const now = clock.get_frame_time();
+            const moving = this._advance(now);
+            if (moving || !this._heard)
+                this._heard = now;
+            this._opacity = this._fade(now);
             this.queue_draw();
-            if (moving)
+            // With hide-when-silent, frames go on until the fade is over.
+            if (moving || this._opacity > 0 && this._opacity < 1 ||
+                    this._opacity === 1 && this._settings.get_boolean('hide-when-silent'))
                 return GLib.SOURCE_CONTINUE;
             this._tick = 0;
             return GLib.SOURCE_REMOVE;
         });
+    }
+
+    // 1 while sound plays, then with hide-when-silent 0 after HOLD and FADE
+    // seconds of silence.
+    _fade(now) {
+        if (!this._settings.get_boolean('hide-when-silent'))
+            return 1;
+        const quiet = (now - this._heard) / 1e6 - HOLD;
+        return Math.min(1, Math.max(0, 1 - quiet / FADE));
     }
 
     _resize(count) {
@@ -127,26 +149,46 @@ class Visualiser extends Gtk.Widget {
     vfunc_snapshot(snapshot) {
         if (!this._listener || !this._stops)
             return;
+        const opacity = this._opacity ?? 1;
+        if (opacity <= 0 && this._settings.get_boolean('hide-when-silent'))
+            return;
         const width = this.get_width(), height = this.get_height();
         const draw = {
             bars: this._bars, graph: this._graph, wave: this._wave,
             radial: this._radial, circle: this._circle,
         }[this._settings.get_string('style')];
+        if (opacity < 1)
+            snapshot.push_opacity(opacity);
         draw.call(this, snapshot, width, height);
+        if (opacity < 1)
+            snapshot.pop();
     }
 
-    // A style that stands on an edge draws as if on the bottom one; for the
-    // top edge it is drawn upside down.
-    _onEdge(snapshot, height, draw) {
-        const top = this._settings.get_string('edge') === 'top';
-        if (top) {
-            snapshot.save();
+    /* A style that stands on an edge draws as if on the bottom edge of a
+     * box `along` wide and `across` tall, from `left` to `left + span`;
+     * the snapshot is turned so that this lands on the chosen edge. On the
+     * left and right edges the bass is at the bottom. */
+    _onEdge(snapshot, width, height, draw) {
+        const s = this._settings, edge = s.get_string('edge');
+        const side = edge === 'left' || edge === 'right';
+        const along = side ? height : width, across = side ? width : height;
+        const span = along * s.get_double('length');
+        const centre = side ? (1 - s.get_double('position-y')) * height
+            : s.get_double('position-x') * width;
+        snapshot.save();
+        if (edge === 'top') {
             snapshot.translate(point(0, height));
             snapshot.scale(1, -1);
+        } else if (edge === 'left') {
+            snapshot.translate(point(width, height));
+            snapshot.rotate(90);
+            snapshot.scale(-1, 1);
+        } else if (edge === 'right') {
+            snapshot.translate(point(0, height));
+            snapshot.rotate(-90);
         }
-        draw();
-        if (top)
-            snapshot.restore();
+        draw(centre - span / 2, span, across);
+        snapshot.restore();
     }
 
     // The centre of radial and circle, and the size they scale by.
@@ -171,8 +213,8 @@ class Visualiser extends Gtk.Widget {
         snapshot.pop();
     }
 
-    _upwards(snapshot, width, height, tall) {
-        return () => snapshot.append_linear_gradient(rect(0, height - tall, width, tall),
+    _upwards(snapshot, left, span, height, tall) {
+        return () => snapshot.append_linear_gradient(rect(left, height - tall, span, tall),
             point(0, height), point(0, height - tall), this._stops);
     }
 
@@ -183,39 +225,43 @@ class Visualiser extends Gtk.Widget {
 
     // A row of thin bars standing on an edge of the screen.
     _bars(snapshot, width, height) {
-        const pitch = 6, bar = 5, tall = height * this._settings.get_double('height');
-        this._resize(Math.floor(width / pitch));
-        const left = (width - this._shown.length * pitch) / 2;
-        const builder = new Gsk.PathBuilder();
-        this._shown.forEach((level, i) => {
-            const h = level * tall;
-            if (h >= 1)
-                builder.add_rect(rect(left + i * pitch, height - h, bar, h));
+        const pitch = 6, bar = 5;
+        this._onEdge(snapshot, width, height, (from, span, across) => {
+            const tall = across * this._settings.get_double('height');
+            this._resize(Math.floor(span / pitch));
+            const left = from + (span - this._shown.length * pitch) / 2;
+            const builder = new Gsk.PathBuilder();
+            this._shown.forEach((level, i) => {
+                const h = level * tall;
+                if (h >= 1)
+                    builder.add_rect(rect(left + i * pitch, across - h, bar, h));
+            });
+            this._paint(snapshot, builder.to_path(), Gsk.FillRule.WINDING,
+                this._upwards(snapshot, from, span, across, tall));
         });
-        this._onEdge(snapshot, height, () => this._paint(snapshot, builder.to_path(),
-            Gsk.FillRule.WINDING, this._upwards(snapshot, width, height, tall)));
     }
 
     // The spectrum as a filled hillside along an edge, outlined in the tip
     // colour.
     _graph(snapshot, width, height) {
-        const step = 10, tall = height * this._settings.get_double('height');
-        this._resize(Math.floor(width / step) + 1);
-        if (!this._shown.some(level => level > QUIET))
-            return;
-        const points = Array.from(this._shown, (level, i) =>
-            [i * width / (this._shown.length - 1), height - level * tall]);
-        const area = new Gsk.PathBuilder();
-        area.move_to(0, height);
-        curve(area, points, false);
-        area.line_to(width, height);
-        area.close();
-        const edge = new Gsk.PathBuilder();
-        edge.move_to(...points[0]);
-        curve(edge, points, false);
-        this._onEdge(snapshot, height, () => {
+        const step = 10;
+        this._onEdge(snapshot, width, height, (from, span, across) => {
+            const tall = across * this._settings.get_double('height');
+            this._resize(Math.floor(span / step) + 1);
+            if (!this._shown.some(level => level > QUIET))
+                return;
+            const points = Array.from(this._shown, (level, i) =>
+                [from + i * span / (this._shown.length - 1), across - level * tall]);
+            const area = new Gsk.PathBuilder();
+            area.move_to(from, across);
+            curve(area, points, false);
+            area.line_to(from + span, across);
+            area.close();
+            const edge = new Gsk.PathBuilder();
+            edge.move_to(...points[0]);
+            curve(edge, points, false);
             this._paint(snapshot, area.to_path(), Gsk.FillRule.WINDING,
-                this._upwards(snapshot, width, height, tall));
+                this._upwards(snapshot, from, span, across, tall));
             snapshot.append_stroke(edge.to_path(), stroke(2), this._tip);
         });
     }

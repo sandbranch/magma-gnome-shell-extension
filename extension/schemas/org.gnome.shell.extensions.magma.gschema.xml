@@ -10,6 +10,8 @@
   <enum id="org.gnome.shell.extensions.magma.Edge">
     <value nick="bottom" value="0"/>
     <value nick="top" value="1"/>
+    <value nick="left" value="2"/>
+    <value nick="right" value="3"/>
   </enum>
   <schema id="org.gnome.shell.extensions.magma" path="/org/gnome/shell/extensions/magma/">
     <key name="style" enum="org.gnome.shell.extensions.magma.Style">
@@ -23,17 +25,22 @@
     <key name="height" type="d">
       <range min="0.1" max="1.0"/>
       <default>0.45</default>
-      <summary>How far bars and graph may reach, and the wave swing, as a fraction of the screen height</summary>
+      <summary>How far bars and graph may reach from their edge, as a fraction of the screen across it, and the wave swing, as a fraction of the screen height</summary>
+    </key>
+    <key name="length" type="d">
+      <range min="0.1" max="1.0"/>
+      <default>1.0</default>
+      <summary>How much of their edge bars and graph run along, as a fraction of it</summary>
     </key>
     <key name="position-x" type="d">
       <range min="0.0" max="1.0"/>
       <default>0.5</default>
-      <summary>Centre of radial and circle across the screen, 0 left to 1 right</summary>
+      <summary>Centre of radial and circle, and of bars and graph on the top or bottom edge, across the screen, 0 left to 1 right</summary>
     </key>
     <key name="position-y" type="d">
       <range min="0.0" max="1.0"/>
       <default>0.5</default>
-      <summary>Centre of radial and circle, and the wave's middle line, 0 top to 1 bottom</summary>
+      <summary>Centre of radial and circle, of bars and graph on the left or right edge, and the wave's middle line, 0 top to 1 bottom</summary>
     </key>
     <key name="scale" type="d">
       <range min="0.25" max="2.0"/>
@@ -43,6 +50,10 @@
     <key name="colors" type="as">
       <default>['#7b2382', '#e0506b', '#fdc47d']</default>
       <summary>Colours from the root of the drawing to its tip, as #rrggbb</summary>
+    </key>
+    <key name="hide-when-silent" type="b">
+      <default>false</default>
+      <summary>Draw nothing while nothing plays (radial, circle and wave otherwise keep their resting shape)</summary>
     </key>
     <key name="sink" type="s">
       <default>''</default>

@@ -155,15 +155,16 @@ async function useMicrophone() {
 
 const settings = {
     style: 'bars', colors: [...PALETTES.magma], edge: 'bottom',
-    height: 0.55, x: 0.5, y: 0.62, scale: 1,
+    height: 0.55, x: 0.5, y: 0.62, scale: 1, length: 1,
 };
 
 // Which position rows each style uses, as in Magma's preferences.
 const POSITION = {
     edge: ['bars', 'graph'],
     height: ['bars', 'graph', 'wave'],
-    x: ['radial', 'circle'],
-    y: ['radial', 'circle', 'wave'],
+    length: ['bars', 'graph'],
+    x: ['radial', 'circle', 'bars:bottom', 'graph:bottom', 'bars:top', 'graph:top'],
+    y: ['radial', 'circle', 'wave', 'bars:left', 'graph:left', 'bars:right', 'graph:right'],
     scale: ['radial', 'circle'],
 };
 
@@ -191,7 +192,8 @@ function show() {
     for (const b of $$('[data-edge]'))
         b.setAttribute('aria-pressed', b.dataset.edge === settings.edge);
     for (const [key, styles] of Object.entries(POSITION))
-        $(`.row[data-key="${key}"]`).hidden = !styles.includes(settings.style);
+        $(`.row[data-key="${key}"]`).hidden =
+            !styles.includes(settings.style) && !styles.includes(`${settings.style}:${settings.edge}`);
     for (const input of $$('[data-setting]'))
         input.value = settings[input.dataset.setting];
     for (const b of $$('[data-palette]'))
@@ -228,8 +230,17 @@ $('#edge-control').addEventListener('click', event => {
         show();
     }
 });
-for (const input of $$('[data-setting]'))
-    input.addEventListener('input', () => (settings[input.dataset.setting] = Number(input.value)));
+// Each slider snaps onto its mark (Magma's default) when dragged close, as in
+// Magma's preferences.
+for (const input of $$('[data-setting]')) {
+    input.addEventListener('input', () => {
+        let value = Number(input.value);
+        const mark = Number(input.dataset.mark);
+        if (Math.abs(value - mark) < (input.max - input.min) * 0.02)
+            input.value = value = mark;
+        settings[input.dataset.setting] = value;
+    });
+}
 palettes.addEventListener('click', event => {
     const name = event.target.dataset?.palette;
     if (name) {
