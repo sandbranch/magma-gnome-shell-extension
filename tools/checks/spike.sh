@@ -15,7 +15,7 @@ shell_pid=$(pgrep -n -f "wayland-display magma-test"); rpid=$(pgrep -n -f magma-
 s0=$(cpu $shell_pid); r0=$(cpu $rpid); sleep 10; s1=$(cpu $shell_pid); r1=$(cpu $rpid)
 echo "CPU over 10 s: shell $(( (s1 - s0) * 100 / hz / 10 ))%, renderer $(( (r1 - r0) * 100 / hz / 10 ))%, renderer RSS $(awk '/VmRSS/ {print $2/1024 " MB"}' /proc/$rpid/status)"
 shell_shot "$OUT/magma-bars.png"
-shell_eval "$EXT.stateObj._settings.set_string('style', 'radial')" >/dev/null
+magma_set style radial
 sleep 5
 echo "after switching to radial: renderers running $(pgrep -fc magma-renderer.js), stack $(order)"
 shell_shot "$OUT/magma-radial.png"

@@ -9,22 +9,17 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {getMixerControl} from 'resource:///org/gnome/shell/ui/status/volume.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
+// Set by the renderer on its capture stream.
+const APPLICATION_ID = 'io.github.sandbranch.Magma';
+
 /* The listening and drawing happen in a separate GJS process, the renderer,
  * so a fault there cannot take the shell down and nothing runs inside the
  * shell on every frame. The extension only starts the renderer and places its
  * window: typed as the desktop, it sits below every ordinary window and stays
- * out of Alt+Tab and the overview, the way Desktop Icons NG does it. */
-// Set by the renderer on its capture stream.
-const APPLICATION_ID = 'io.github.sandbranch.Magma';
-
+ * out of Alt+Tab and the overview, the way Desktop Icons NG does it. The
+ * renderer reads the settings itself. */
 export default class MagmaExtension extends Extension {
     enable() {
-        this._settings = this.getSettings();
-        this._settings.connectObject(
-            'changed::style', () => this._restart(),
-            'changed::sink', () => this._restart(),
-            this);
-
         global.display.connectObject(
             'window-created', (display, window) => this._adopt(window),
             'restacked', () => this._stackUnderDesktop(),
@@ -35,11 +30,9 @@ export default class MagmaExtension extends Extension {
     }
 
     disable() {
-        this._settings.disconnectObject(this);
         global.display.disconnectObject(this);
         this._stop();
         this._showOwnCapture();
-        this._settings = null;
     }
 
     _start() {
@@ -48,8 +41,6 @@ export default class MagmaExtension extends Extension {
         const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.NONE});
         this._client = Meta.WaylandClient.new_subprocess(global.context, launcher, [
             'gjs', '-m', `${this.path}/renderer/magma-renderer.js`,
-            this._settings.get_string('style'),
-            this._settings.get_string('sink'),
         ]);
         launcher.close();
         this._hideOwnCapture();
@@ -59,11 +50,6 @@ export default class MagmaExtension extends Extension {
         this._window?.disconnectObject(this);
         this._client?.get_subprocess()?.force_exit();
         this._client = this._window = this._actor = null;
-    }
-
-    _restart() {
-        this._stop();
-        this._start();
     }
 
     /* GNOME lights the microphone indicator for any recording stream except

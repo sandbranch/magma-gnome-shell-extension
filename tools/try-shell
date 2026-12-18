@@ -16,6 +16,7 @@
 #   shell_eval JS      run JS in the nested shell, print the result
 #   shell_shot FILE    save a PNG of the virtual monitor
 #   shell_log          the nested shell's log so far
+#   magma_set KEY VAL  change one of Magma's settings, as the prefs would
 #
 # Eval and screenshots need GNOME Shell's unsafe mode, which a helper
 # extension, written only into the throwaway data directory, switches on.
@@ -83,9 +84,14 @@ export default class UnsafeMode extends Extension {
 }
 EOF
 
+# Everything started in the sandbox, including services D-Bus activates,
+# must open its windows in the nested shell and never on the real desktop.
+export WAYLAND_DISPLAY=magma-test
+unset DISPLAY
+
 export XDG_CONFIG_HOME=$sandbox/config XDG_CACHE_HOME=$sandbox/cache \
     XDG_DATA_HOME=$sandbox/data SANDBOX=$sandbox SCRIPT=$script \
-    UUID=$uuid EXTRA=$extra SINK=$sink_name STYLE=${MAGMA_STYLE:-bars} \
+    UUID=$uuid ROOT=$root EXTRA=$extra SINK=$sink_name STYLE=${MAGMA_STYLE:-bars} \
     GSETTINGS_SCHEMA_DIR=$root/extension/schemas
 
 dbus-run-session -- bash -c '
@@ -115,12 +121,17 @@ dbus-run-session -- bash -c '
     shell_log() {
         cat "$SANDBOX/shell.log"
     }
+    magma_set() {
+        gsettings --schemadir "$ROOT/extension/schemas" set org.gnome.shell.extensions.magma "$1" "$2"
+    }
 
     for _ in $(seq 60); do
         [ "$(shell_eval "global.context.unsafe_mode" 2>/dev/null)" = "(true, '"'"'true'"'"')" ] && break
         sleep 0.5
     done
     shell_eval "Main.overview.hide()" >/dev/null
+    # The unsafe mode notice would show in every screenshot.
+    shell_eval "Main.messageTray.getSources().forEach(s => s.destroy())" >/dev/null
 
     source "$SCRIPT"
 '

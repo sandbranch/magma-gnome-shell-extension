@@ -34,6 +34,8 @@ check:
 	tools/try-shell tools/checks/spike.sh
 	MAGMA_WITH_DING=1 tools/try-shell tools/checks/spike.sh
 	tools/try-shell tools/checks/mic-indicator.sh
+	tools/try-shell tools/checks/styles.sh
+	tools/try-shell tools/checks/prefs.sh
 
 clean:
 	rm -rf $(BUILD)

@@ -2,11 +2,22 @@
 
 An audio visualiser for GNOME, on your desktop, behind your windows.
 
-Whatever your computer plays rises out of the wallpaper: a row of thin bars
-along the bottom of the screen, or a ring around the middle. Bars jump with
-each beat and fall back under gravity. It sits below every window and below
-your desktop icons, stays out of Alt+Tab and the overview, and lets clicks
-through to the desktop.
+Whatever your computer plays rises out of the wallpaper. Levels jump with
+each beat and fall back under gravity. Magma sits below every window and
+below your desktop icons, stays out of Alt+Tab and the overview, and lets
+clicks through to the desktop.
+
+Five styles:
+
+- **Bars**: a row of thin bars along the bottom of the screen
+- **Graph**: the spectrum as a filled hillside, with a bright edge
+- **Wave**: the sound wave itself, across the middle of the screen
+- **Radial**: a ring of bars around the middle
+- **Circle**: a circle whose outline swells with the sound
+
+Choose the style and the colours in Magma's preferences: three colours, from
+the root of the drawing to its tip, or one of the palettes (Magma, Ocean,
+Forest, Ice, Mono). Changes show at once.
 
 **Early work.** Magma runs on GNOME Shell 50 and is not yet on
 extensions.gnome.org.
@@ -41,12 +52,8 @@ cd magma-gnome-shell-extension
 make install
 ```
 
-Log out and back in, then enable it in Extensions. Choose the style with:
-
-```sh
-gsettings --schemadir ~/.local/share/gnome-shell/extensions/magma@sandbranch.github.io/schemas \
-    set org.gnome.shell.extensions.magma style radial
-```
+Log out and back in, then enable it in Extensions, where the cog opens its
+preferences.
 
 ## How it works
 
