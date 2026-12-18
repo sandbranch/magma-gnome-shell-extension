@@ -1,0 +1,126 @@
+#!/bin/bash
+# Run Magma in a headless nested GNOME Shell, without touching the real
+# session: its own session bus, and its own config, data and cache
+# directories, so its dconf database and enabled extensions are throwaway.
+#
+#   tools/try-shell SCRIPT      start it, run SCRIPT (bash) inside, stop it
+#   MAGMA_WITH_DING=1           also run Desktop Icons NG, with its Desktop
+#                               folder inside the sandbox
+#   MAGMA_STYLE=radial          the style setting at start
+#
+# Before Magma starts, a silent PipeWire null sink is made and a test signal
+# (pink noise and a 2 kHz tone) plays into it, and Magma's sink setting points
+# there: nothing is heard, and the real default output is left alone.
+#
+# SCRIPT can use:
+#   shell_eval JS      run JS in the nested shell, print the result
+#   shell_shot FILE    save a PNG of the virtual monitor
+#   shell_log          the nested shell's log so far
+#
+# Eval and screenshots need GNOME Shell's unsafe mode, which a helper
+# extension, written only into the throwaway data directory, switches on.
+# Needs /usr/libexec/mutter-devkit (Ubuntu: mutter-dev-bin).
+
+set -eu
+cd "$(dirname "$0")/.."
+root=$PWD
+script=$(realpath "$1")
+uuid=magma@sandbranch.github.io
+sink_name=magma-test-sink
+
+glib-compile-schemas "$root/extension/schemas"
+
+sandbox=$(mktemp -d)
+sink_id=""
+cleanup() {
+    [ -n "${sound:-}" ] && kill "$sound" 2>/dev/null
+    [ -n "$sink_id" ] && pw-cli destroy "$sink_id" >/dev/null
+    rm -rf "$sandbox"
+}
+trap cleanup EXIT
+
+pw-cli create-node adapter "{ factory.name=support.null-audio-sink node.name=$sink_name
+    media.class=Audio/Sink object.linger=true priority.session=0 priority.driver=0
+    audio.position=[FL FR] }" >/dev/null
+sleep 0.5
+sink_id=$(pw-dump | python3 -c "import json,sys; print(next(o['id'] for o in json.load(sys.stdin)
+    if o.get('info',{}).get('props',{}).get('node.name') == '$sink_name'))")
+gst-launch-1.0 -q audiomixer name=mix ! audioconvert ! pipewiresink target-object=$sink_name \
+    audiotestsrc wave=pink-noise volume=0.3 ! mix. \
+    audiotestsrc freq=2000 volume=0.2 ! mix. &
+sound=$!
+
+mkdir -p "$sandbox"/{config,cache,data/gnome-shell/extensions}
+extensions=$sandbox/data/gnome-shell/extensions
+ln -s "$root/extension" "$extensions/$uuid"
+
+extra=""
+if [ -n "${MAGMA_WITH_DING:-}" ]; then
+    mkdir -p "$sandbox/Desktop"
+    echo test > "$sandbox/Desktop/test-file.txt"
+    echo "XDG_DESKTOP_DIR=\"$sandbox/Desktop\"" > "$sandbox/config/user-dirs.dirs"
+    extra=', "ding@rastersoft.com"'
+fi
+
+major=$(gnome-shell --version | grep -o '[0-9]*' | head -1)
+mkdir "$extensions/unsafe-mode@magma.test"
+cat > "$extensions/unsafe-mode@magma.test/metadata.json" <<EOF
+{"uuid": "unsafe-mode@magma.test", "name": "Unsafe mode for tests",
+ "description": "Test sandbox only.", "shell-version": ["$major"],
+ "session-modes": ["user", "unlock-dialog"]}
+EOF
+cat > "$extensions/unsafe-mode@magma.test/extension.js" <<'EOF'
+import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+
+export default class UnsafeMode extends Extension {
+    enable() {
+        global.context.unsafe_mode = true;
+    }
+
+    disable() {
+        global.context.unsafe_mode = false;
+    }
+}
+EOF
+
+export XDG_CONFIG_HOME=$sandbox/config XDG_CACHE_HOME=$sandbox/cache \
+    XDG_DATA_HOME=$sandbox/data SANDBOX=$sandbox SCRIPT=$script \
+    UUID=$uuid EXTRA=$extra SINK=$sink_name STYLE=${MAGMA_STYLE:-bars} \
+    GSETTINGS_SCHEMA_DIR=$root/extension/schemas
+
+dbus-run-session -- bash -c '
+    set -eu
+    gsettings set org.gnome.shell enabled-extensions \
+        "[\"unsafe-mode@magma.test\", \"$UUID\"$EXTRA]"
+    gsettings set org.gnome.shell welcome-dialog-last-shown-version "999"
+    gsettings set org.gnome.shell.extensions.magma sink "$SINK"
+    gsettings set org.gnome.shell.extensions.magma style "$STYLE"
+    unset GSETTINGS_SCHEMA_DIR
+
+    gnome-shell --headless --virtual-monitor 1280x800 --wayland --no-x11 \
+        --wayland-display magma-test > "$SANDBOX/shell.log" 2>&1 &
+    shell=$!
+    trap "kill $shell 2>/dev/null; wait $shell 2>/dev/null || true" EXIT
+
+    shell_eval() {
+        gdbus call --session --dest org.gnome.Shell \
+            --object-path /org/gnome/Shell --method org.gnome.Shell.Eval "$1"
+    }
+    shell_shot() {
+        gdbus call --session --dest org.gnome.Shell.Screenshot \
+            --object-path /org/gnome/Shell/Screenshot \
+            --method org.gnome.Shell.Screenshot.Screenshot false false \
+            "$(realpath "$1")" >/dev/null
+    }
+    shell_log() {
+        cat "$SANDBOX/shell.log"
+    }
+
+    for _ in $(seq 60); do
+        [ "$(shell_eval "global.context.unsafe_mode" 2>/dev/null)" = "(true, '"'"'true'"'"')" ] && break
+        sleep 0.5
+    done
+    shell_eval "Main.overview.hide()" >/dev/null
+
+    source "$SCRIPT"
+'

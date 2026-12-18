@@ -1,0 +1,12 @@
+# Built bundles
+*.shell-extension.zip
+/build/
+
+# Compiled schemas: made at install time, never committed
+gschemas.compiled
+
+*~
+.#*
+
+# Local working notes, never published
+CLAUDE.md

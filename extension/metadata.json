@@ -1,0 +1,11 @@
+{
+  "uuid": "magma@sandbranch.github.io",
+  "name": "Magma",
+  "description": "An audio visualiser on your desktop, behind your windows.\n\nWhatever your computer plays rises out of the wallpaper as bars or a ring, in the spirit of GLava.",
+  "shell-version": [
+    "50"
+  ],
+  "settings-schema": "org.gnome.shell.extensions.magma",
+  "url": "https://github.com/sandbranch/magma-gnome-shell-extension",
+  "version-name": "0.0.1"
+}

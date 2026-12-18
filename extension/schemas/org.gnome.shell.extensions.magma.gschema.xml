@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <enum id="org.gnome.shell.extensions.magma.Style">
+    <value nick="bars" value="0"/>
+    <value nick="radial" value="1"/>
+  </enum>
+  <schema id="org.gnome.shell.extensions.magma" path="/org/gnome/shell/extensions/magma/">
+    <key name="style" enum="org.gnome.shell.extensions.magma.Style">
+      <default>'bars'</default>
+      <summary>How the sound is drawn</summary>
+    </key>
+    <key name="sink" type="s">
+      <default>''</default>
+      <summary>PipeWire node name of the output to show; empty for the default output</summary>
+    </key>
+  </schema>
+</schemalist>
