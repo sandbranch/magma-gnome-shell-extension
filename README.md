@@ -15,9 +15,15 @@ Five styles:
 - **Radial**: a ring of bars around the middle
 - **Circle**: a circle whose outline swells with the sound
 
-Choose the style and the colours in Magma's preferences: three colours, from
-the root of the drawing to its tip, or one of the palettes (Magma, Ocean,
-Forest, Ice, Mono). Changes show at once.
+Choose the style, its position and the colours in Magma's preferences:
+
+- **Position**: bars and graph stand on the bottom or the top edge, as tall
+  as you like; radial and circle go anywhere on the screen, at any size; the
+  wave sits at any height.
+- **Colours**: three, from the root of the drawing to its tip, or one of the
+  palettes (Magma, Ocean, Forest, Ice, Mono).
+
+Changes show at once.
 
 **Early work.** Magma runs on GNOME Shell 50 and is not yet on
 extensions.gnome.org.

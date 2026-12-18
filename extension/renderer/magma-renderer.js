@@ -208,6 +208,8 @@ class Visualiser extends Gtk.Widget {
             this.queue_draw();
         });
         settings.connect('changed::style', () => this.wake());
+        for (const key of ['edge', 'height', 'position-x', 'position-y', 'scale'])
+            settings.connect(`changed::${key}`, () => this.queue_draw());
     }
 
     set listener(listener) {
@@ -283,6 +285,27 @@ class Visualiser extends Gtk.Widget {
         draw.call(this, snapshot, width, height);
     }
 
+    // A style that stands on an edge draws as if on the bottom one; for the
+    // top edge it is drawn upside down.
+    _onEdge(snapshot, height, draw) {
+        const top = this._settings.get_string('edge') === 'top';
+        if (top) {
+            snapshot.save();
+            snapshot.translate(point(0, height));
+            snapshot.scale(1, -1);
+        }
+        draw();
+        if (top)
+            snapshot.restore();
+    }
+
+    // The centre of radial and circle, and the size they scale by.
+    _centre(width, height) {
+        const s = this._settings;
+        return [s.get_double('position-x') * width, s.get_double('position-y') * height,
+            Math.min(width, height) * s.get_double('scale')];
+    }
+
     /* Everything a style draws goes into one path, painted with one gradient
      * laid over the whole area, so a colour belongs to a height (or distance)
      * on the screen, not to a fraction of each bar, and GTK draws a few nodes
@@ -310,7 +333,7 @@ class Visualiser extends Gtk.Widget {
 
     // A row of thin bars along the bottom of the screen.
     _bars(snapshot, width, height) {
-        const pitch = 6, bar = 5, tall = height * 0.45;
+        const pitch = 6, bar = 5, tall = height * this._settings.get_double('height');
         this._resize(Math.floor(width / pitch));
         const left = (width - this._shown.length * pitch) / 2;
         const builder = new Gsk.PathBuilder();
@@ -319,14 +342,14 @@ class Visualiser extends Gtk.Widget {
             if (h >= 1)
                 builder.add_rect(rect(left + i * pitch, height - h, bar, h));
         });
-        this._paint(snapshot, builder.to_path(), Gsk.FillRule.WINDING,
-            this._upwards(snapshot, width, height, tall));
+        this._onEdge(snapshot, height, () => this._paint(snapshot, builder.to_path(),
+            Gsk.FillRule.WINDING, this._upwards(snapshot, width, height, tall)));
     }
 
     // The spectrum as a filled hillside along the bottom, edged in the tip
     // colour.
     _graph(snapshot, width, height) {
-        const step = 10, tall = height * 0.45;
+        const step = 10, tall = height * this._settings.get_double('height');
         this._resize(Math.floor(width / step) + 1);
         if (!this._shown.some(level => level > QUIET))
             return;
@@ -337,12 +360,14 @@ class Visualiser extends Gtk.Widget {
         curve(area, points, false);
         area.line_to(width, height);
         area.close();
-        this._paint(snapshot, area.to_path(), Gsk.FillRule.WINDING,
-            this._upwards(snapshot, width, height, tall));
         const edge = new Gsk.PathBuilder();
         edge.move_to(...points[0]);
         curve(edge, points, false);
-        snapshot.append_stroke(edge.to_path(), stroke(2), this._tip);
+        this._onEdge(snapshot, height, () => {
+            this._paint(snapshot, area.to_path(), Gsk.FillRule.WINDING,
+                this._upwards(snapshot, width, height, tall));
+            snapshot.append_stroke(edge.to_path(), stroke(2), this._tip);
+        });
     }
 
     // The sound wave itself across the middle of the screen. It starts at a
@@ -357,7 +382,10 @@ class Visualiser extends Gtk.Widget {
                 break;
             }
         }
-        const amplitude = height * 0.3, middle = height / 2;
+        // At the default height of 0.45 a full-scale wave swings 30% of the
+        // screen either way.
+        const amplitude = height * this._settings.get_double('height') * 2 / 3;
+        const middle = height * this._settings.get_double('position-y');
         const count = Math.min(span, Math.floor(width / 3));
         const points = Array.from({length: count}, (_, i) =>
             [i * width / (count - 1), middle - samples[start + Math.floor(i * span / count)] * amplitude]);
@@ -386,8 +414,8 @@ class Visualiser extends Gtk.Widget {
 
     // A ring of bars around the middle of the screen.
     _radial(snapshot, width, height) {
-        const cx = width / 2, cy = height / 2;
-        const radius = Math.min(width, height) * 0.16, tall = Math.min(width, height) * 0.22;
+        const [cx, cy, size] = this._centre(width, height);
+        const radius = size * 0.16, tall = size * 0.22;
         const bar = 4;
         const builder = new Gsk.PathBuilder();
         builder.add_circle(point(cx, cy), radius - 2);
@@ -409,8 +437,8 @@ class Visualiser extends Gtk.Widget {
 
     // A circle whose outline swells with the sound.
     _circle(snapshot, width, height) {
-        const cx = width / 2, cy = height / 2;
-        const radius = Math.min(width, height) * 0.18, tall = Math.min(width, height) * 0.18;
+        const [cx, cy, size] = this._centre(width, height);
+        const radius = size * 0.18, tall = size * 0.18;
         const points = this._around(90).map(([level, dx, dy]) =>
             [cx + dx * (radius + level * tall), cy + dy * (radius + level * tall)]);
         const builder = new Gsk.PathBuilder();

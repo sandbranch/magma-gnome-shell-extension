@@ -5,6 +5,7 @@
 
 import Adw from 'gi://Adw';
 import Gdk from 'gi://Gdk';
+import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences, gettext as _} from
@@ -17,6 +18,15 @@ const STYLES = [
     ['radial', () => _('Radial')],
     ['circle', () => _('Circle')],
 ];
+
+// Which position rows each style uses.
+const POSITION = {
+    edge: ['bars', 'graph'],
+    height: ['bars', 'graph', 'wave'],
+    'position-x': ['radial', 'circle'],
+    'position-y': ['radial', 'circle', 'wave'],
+    scale: ['radial', 'circle'],
+};
 
 // Root, middle and tip.
 const PALETTES = [
@@ -36,6 +46,7 @@ export default class MagmaPreferences extends ExtensionPreferences {
         const page = new Adw.PreferencesPage();
         const handlers = [];
         page.add(this._styleGroup(settings, handlers));
+        page.add(this._positionGroup(settings, handlers));
         page.add(this._colourGroup(settings, handlers));
         window.add(page);
         // The settings object can outlive the window's widgets.
@@ -55,6 +66,53 @@ export default class MagmaPreferences extends ExtensionPreferences {
         row.connect('notify::selected', () => settings.set_string('style', STYLES[row.selected][0]));
         handlers.push(settings.connect('changed::style', show));
         group.add(row);
+        return group;
+    }
+
+    _positionGroup(settings, handlers) {
+        const group = new Adw.PreferencesGroup({title: _('Position')});
+        const rows = {};
+
+        const edges = [['bottom', _('Bottom')], ['top', _('Top')]];
+        const edge = new Adw.ComboRow({
+            title: _('Edge'),
+            model: Gtk.StringList.new(edges.map(([, label]) => label)),
+        });
+        const showEdge = () => {
+            edge.selected = Math.max(0, edges.findIndex(([id]) => id === settings.get_string('edge')));
+        };
+        showEdge();
+        edge.connect('notify::selected', () => settings.set_string('edge', edges[edge.selected][0]));
+        handlers.push(settings.connect('changed::edge', showEdge));
+        rows.edge = edge;
+
+        // Sliders bound to the settings both ways, so each change shows on
+        // the desktop as it is made.
+        const slider = (key, title, lower, upper) => {
+            const scale = new Gtk.Scale({
+                adjustment: new Gtk.Adjustment({lower, upper, step_increment: 0.01, page_increment: 0.1}),
+                draw_value: false, hexpand: true, valign: Gtk.Align.CENTER,
+                width_request: 220,
+            });
+            settings.bind(key, scale.adjustment, 'value', Gio.SettingsBindFlags.DEFAULT);
+            const row = new Adw.ActionRow({title});
+            row.add_suffix(scale);
+            rows[key] = row;
+        };
+        slider('height', _('Height'), 0.1, 1);
+        slider('position-x', _('Across'), 0, 1);
+        slider('position-y', _('Up and down'), 0, 1);
+        slider('scale', _('Size'), 0.25, 2);
+
+        for (const key of ['edge', 'height', 'position-x', 'position-y', 'scale'])
+            group.add(rows[key]);
+        const showRows = () => {
+            const style = settings.get_string('style');
+            for (const [key, styles] of Object.entries(POSITION))
+                rows[key].visible = styles.includes(style);
+        };
+        showRows();
+        handlers.push(settings.connect('changed::style', showRows));
         return group;
     }
 

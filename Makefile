@@ -36,6 +36,7 @@ check:
 	tools/try-shell tools/checks/mic-indicator.sh
 	tools/try-shell tools/checks/styles.sh
 	tools/try-shell tools/checks/prefs.sh
+	tools/try-shell tools/checks/position.sh
 
 clean:
 	rm -rf $(BUILD)
