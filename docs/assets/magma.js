@@ -107,8 +107,17 @@ function curve(path, points, closed) {
     }
 }
 
+// Soft ends: over the outer SOFT of the root line at each end, heights ease
+// down to nothing along a smoothstep, instead of stopping at a wall. `at` runs
+// 0 to 1 along the line.
+const SOFT = 0.15;
+function softEnd(at) {
+    const t = Math.min(1, Math.min(at, 1 - at) / SOFT);
+    return t * t * (3 - 2 * t);
+}
+
 /* One canvas, drawn in one style. `settings` holds what Magma's preferences
- * hold: style, colors, direction, pinned, height, width, rootX, rootY (the
+ * hold: style, colors, direction, pinned, softEnds, height, width, rootX, rootY (the
  * middle of the root line of bars and graph), x, y, scale. */
 export class Drawing {
     constructor(canvas, settings) {
@@ -207,8 +216,9 @@ export class Drawing {
         this._rooted(ctx, width, height, (from, span, tall) => {
             const left = from + (span - this._shown.length * pitch) / 2;
             const path = new Path2D();
+            const soft = this.settings.softEnds ?? true, n = this._shown.length;
             this._shown.forEach((level, i) => {
-                const h = level * tall;
+                const h = level * tall * (soft ? softEnd((i + 0.5) / n) : 1);
                 if (h >= 1)
                     path.rect(left + i * pitch, -h, bar, h);
             });
@@ -220,7 +230,9 @@ export class Drawing {
     _graph(ctx, width, height) {
         const n = this._shown.length;
         this._rooted(ctx, width, height, (from, span, tall) => {
-            const points = Array.from(this._shown, (level, i) => [from + i * span / (n - 1), -level * tall]);
+            const soft = this.settings.softEnds ?? true;
+            const points = Array.from(this._shown, (level, i) =>
+                [from + i * span / (n - 1), -level * tall * (soft ? softEnd(i / (n - 1)) : 1)]);
             const area = new Path2D();
             area.moveTo(from, 0);
             curve(area, points, false);

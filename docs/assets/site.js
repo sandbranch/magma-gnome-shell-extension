@@ -154,7 +154,7 @@ async function useMicrophone() {
 // ---- Settings, the preferences window ----
 
 const settings = {
-    style: 'bars', colors: [...PALETTES.magma], direction: 'up', pinned: true,
+    style: 'bars', colors: [...PALETTES.magma], direction: 'up', pinned: true, softEnds: true,
     height: 0.55, width: 1, rootX: 0.5, rootY: 1, x: 0.5, y: 0.62, scale: 1,
 };
 
@@ -162,6 +162,7 @@ const settings = {
 const POSITION = {
     direction: ['bars', 'graph'],
     pinned: ['bars', 'graph'],
+    softEnds: ['bars', 'graph'],
     height: ['bars', 'graph', 'wave'],
     width: ['bars', 'graph'],
     rootX: ['bars', 'graph'],
@@ -203,6 +204,7 @@ function show() {
     if (settings.pinned)
         $(`.row[data-key="${STANDS_ON[settings.direction][0]}"]`).hidden = true;
     $('#pinned').checked = settings.pinned;
+    $('#soft-ends').checked = settings.softEnds;
     for (const input of $$('[data-setting]'))
         input.value = settings[input.dataset.setting];
     for (const b of $$('[data-palette]'))
@@ -246,6 +248,9 @@ $('#direction-control').addEventListener('click', event => {
     settings[key] = value;
     settings.direction = direction;
     show();
+});
+$('#soft-ends').addEventListener('change', event => {
+    settings.softEnds = event.target.checked;
 });
 $('#pinned').addEventListener('change', event => {
     settings.pinned = event.target.checked;

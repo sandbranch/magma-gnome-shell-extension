@@ -31,6 +31,10 @@
       <default>true</default>
       <summary>Bars and graph stand on the screen edge their direction grows away from (root-y or root-x is then not used), whatever the screen size</summary>
     </key>
+    <key name="soft-ends" type="b">
+      <default>true</default>
+      <summary>Bars and graph ease down to nothing over the outer 15% at each end of their root line, instead of stopping at a wall</summary>
+    </key>
     <key name="width" type="d">
       <range min="0.1" max="1.0"/>
       <default>1.0</default>

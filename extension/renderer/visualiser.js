@@ -16,6 +16,15 @@ const GRAVITY = 1.4;         // full heights per second that a level falls
 const HOLD = 2;              // seconds of silence before hide-when-silent fades out
 const FADE = 0.5;            // seconds the fade takes
 
+// Soft ends: over the outer SOFT of the root line at each end, heights ease
+// down to nothing along a smoothstep, instead of stopping at a wall. `at` runs
+// 0 to 1 along the line.
+const SOFT = 0.15;
+function softEnd(at) {
+    const t = Math.min(1, Math.min(at, 1 - at) / SOFT);
+    return t * t * (3 - 2 * t);
+}
+
 const point = (x, y) => new Graphene.Point({x, y});
 const rect = (x, y, width, height) =>
     new Graphene.Rect({origin: point(x, y), size: new Graphene.Size({width, height})});
@@ -65,7 +74,7 @@ class Visualiser extends Gtk.Widget {
             this.queue_draw();
             this.wake();
         });
-        for (const key of ['direction', 'pinned', 'height', 'width', 'root-x', 'root-y', 'position-x', 'position-y', 'scale'])
+        for (const key of ['direction', 'pinned', 'soft-ends', 'height', 'width', 'root-x', 'root-y', 'position-x', 'position-y', 'scale'])
             settings.connect(`changed::${key}`, () => this.queue_draw());
     }
 
@@ -236,8 +245,9 @@ class Visualiser extends Gtk.Widget {
             this._resize(Math.floor(span / pitch));
             const left = from + (span - this._shown.length * pitch) / 2;
             const builder = new Gsk.PathBuilder();
+            const soft = this._settings.get_boolean('soft-ends'), n = this._shown.length;
             this._shown.forEach((level, i) => {
-                const h = level * tall;
+                const h = level * tall * (soft ? softEnd((i + 0.5) / n) : 1);
                 if (h >= 1)
                     builder.add_rect(rect(left + i * pitch, -h, bar, h));
             });
@@ -254,8 +264,9 @@ class Visualiser extends Gtk.Widget {
             this._resize(Math.floor(span / step) + 1);
             if (!this._shown.some(level => level > QUIET))
                 return;
+            const soft = this._settings.get_boolean('soft-ends'), last = this._shown.length - 1;
             const points = Array.from(this._shown, (level, i) =>
-                [from + i * span / (this._shown.length - 1), -level * tall]);
+                [from + i * span / last, -level * tall * (soft ? softEnd(i / last) : 1)]);
             const area = new Gsk.PathBuilder();
             area.move_to(from, 0);
             curve(area, points, false);

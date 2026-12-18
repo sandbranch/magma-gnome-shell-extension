@@ -24,6 +24,7 @@ const STYLES = [
 const POSITION = {
     direction: ['bars', 'graph'],
     pinned: ['bars', 'graph'],
+    'soft-ends': ['bars', 'graph'],
     height: ['bars', 'graph', 'wave'],
     width: ['bars', 'graph'],
     'root-x': ['bars', 'graph'],
@@ -136,6 +137,12 @@ export default class MagmaPreferences extends ExtensionPreferences {
             settings.set_double(key, value);
         });
 
+        rows['soft-ends'] = new Adw.SwitchRow({
+            title: _('Soft ends'),
+            subtitle: _('Ease down to nothing at both ends'),
+        });
+        settings.bind('soft-ends', rows['soft-ends'], 'active', Gio.SettingsBindFlags.DEFAULT);
+
         // Sliders bound to the settings both ways, so each change shows on
         // the desktop as it is made.
         // Each has a mark at its default (the middle for most, the bottom
@@ -172,7 +179,7 @@ export default class MagmaPreferences extends ExtensionPreferences {
         slider('position-y', _('Up and down'), 0, 1);
         slider('scale', _('Size'), 0.25, 2);
 
-        for (const key of ['direction', 'pinned', 'width', 'height', 'root-x', 'root-y', 'position-x', 'position-y', 'scale'])
+        for (const key of ['direction', 'pinned', 'soft-ends', 'width', 'height', 'root-x', 'root-y', 'position-x', 'position-y', 'scale'])
             group.add(rows[key]);
         const showRows = () => {
             const style = settings.get_string('style');
