@@ -7,5 +7,5 @@
   ],
   "settings-schema": "org.gnome.shell.extensions.magma",
   "url": "https://github.com/sandbranch/magma-gnome-shell-extension",
-  "version-name": "0.1.0"
+  "version-name": "0.5.0"
 }
