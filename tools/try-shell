@@ -100,6 +100,14 @@ EOF
 # Everything started in the sandbox, including services D-Bus activates,
 # must open its windows in the nested shell and never on the real desktop.
 export WAYLAND_DISPLAY=magma-test
+# Its own runtime folder too: services the nested session starts (the document portal
+# above all) would otherwise mount and unmount over the real session's, which left
+# /run/user/UID/doc empty and every Flatpak app unable to start. PipeWire and its
+# Pulse server stay the real ones, for the test sink.
+real_runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+mkdir -m 700 "$sandbox/run"
+export PIPEWIRE_RUNTIME_DIR=$real_runtime PULSE_SERVER=unix:$real_runtime/pulse/native
+export XDG_RUNTIME_DIR=$sandbox/run
 unset DISPLAY
 
 export XDG_CONFIG_HOME=$sandbox/config XDG_CACHE_HOME=$sandbox/cache \
