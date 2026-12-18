@@ -7,7 +7,7 @@ import Gio from 'gi://Gio';
 import Meta from 'gi://Meta';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {getMixerControl} from 'resource:///org/gnome/shell/ui/status/volume.js';
-import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 // Set by the renderer on its capture stream.
 const APPLICATION_ID = 'io.github.sandbranch.Magma';
@@ -63,22 +63,25 @@ export default class MagmaExtension extends Extension {
         if (!input)
             return;
         this._input = input;
-        input._maybeShowInput = () => {
-            Object.getPrototypeOf(input)._maybeShowInput.call(input);
-            const recording = getMixerControl().get_source_outputs();
-            if (input._showInput && recording.length > 0 &&
-                recording.every(stream => stream.get_application_id() === APPLICATION_ID)) {
-                input._showInput = false;
-                input._sync();
-            }
-        };
+        this._injections = new InjectionManager();
+        this._injections.overrideMethod(Object.getPrototypeOf(input), '_maybeShowInput',
+            original => function () {
+                original.call(this);
+                const recording = getMixerControl().get_source_outputs();
+                if (this._showInput && recording.length > 0 &&
+                    recording.every(stream => stream.get_application_id() === APPLICATION_ID)) {
+                    this._showInput = false;
+                    this._sync();
+                }
+            });
         input._maybeShowInput();
     }
 
     _showOwnCapture() {
         if (!this._input)
             return;
-        delete this._input._maybeShowInput;
+        this._injections.clear();
+        this._injections = null;
         this._input._maybeShowInput();
         this._input = null;
     }
