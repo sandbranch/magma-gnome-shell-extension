@@ -33,6 +33,7 @@ uninstall:
 check:
 	tools/try-shell tools/checks/spike.sh
 	MAGMA_WITH_DING=1 tools/try-shell tools/checks/spike.sh
+	MAGMA_WITH_DING=1 MAGMA_WITH_PLATTER=1 tools/try-shell tools/checks/platter.sh
 	tools/try-shell tools/checks/mic-indicator.sh
 	tools/try-shell tools/checks/styles.sh
 	tools/try-shell tools/checks/prefs.sh

@@ -115,18 +115,28 @@ export default class MagmaExtension extends Extension {
 
     /* Desktop Icons NG, which Ubuntu runs by default, is a desktop window too,
      * and desktop windows stack in the order they appear, so the visualiser
-     * could cover the icons. Mutter reorders window actors on every restack,
-     * so the renderer's actor goes back under the lowest other desktop window
-     * each time. Platter keeps its widget just above DING the same way. */
+     * could cover the icons. The window is lowered in Mutter's own stack, to
+     * the bottom of the desktop layer, rather than its actor being moved.
+     *
+     * Moving only the actor (as 0.5.2 did) left the actors out of the order
+     * Mutter expects. Mutter checks that order whenever a window is added and
+     * after a workspace switch (sync_actor_stacking in compositor.c), and if
+     * it is off, lowers every window actor to the bottom in turn. Anything
+     * else in the group, such as Platter's widget, then ends up above all the
+     * windows, and no 'restacked' follows there to put it back. With the stack
+     * itself in the right order, the check passes and nothing moves.
+     *
+     * The window takes no input, so nothing raises it; this runs on every
+     * restack anyway, for a desktop window that arrives after Magma's. */
     _stackUnderDesktop() {
         if (!this._actor)
             return;
-        const group = global.window_group;
-        // The group also holds the background, which is not a window.
-        const desktop = group.get_children().find(actor => actor !== this._actor &&
+        // Window actors are in stacking order, bottom first. The group also
+        // holds the background, which is not a window.
+        const lowest = global.window_group.get_children().find(actor =>
             actor instanceof Meta.WindowActor &&
             actor.meta_window.get_window_type() === Meta.WindowType.DESKTOP);
-        if (desktop)
-            group.set_child_below_sibling(this._actor, desktop);
+        if (lowest && lowest !== this._actor)
+            this._window.lower();
     }
 }

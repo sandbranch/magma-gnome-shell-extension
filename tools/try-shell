@@ -6,6 +6,8 @@
 #   tools/try-shell SCRIPT      start it, run SCRIPT (bash) inside, stop it
 #   MAGMA_WITH_DING=1           also run Desktop Icons NG, with its Desktop
 #                               folder inside the sandbox
+#   MAGMA_WITH_PLATTER=1        also run Platter from ../platter-gnome-shell-extension
+#                               (or MAGMA_WITH_PLATTER=DIR, its extension folder)
 #   MAGMA_STYLE=radial          the style setting at start
 #   MAGMA_MONITOR=1920x1080     the virtual monitor's size (default 1280x800)
 #   MAGMA_SOUND=FILE            play FILE on a loop instead of the test signal
@@ -44,6 +46,9 @@ cleanup() {
     [ -n "$sink_id" ] && pw-cli destroy "$sink_id" >/dev/null
     # The nested document portal mounts $sandbox/run/doc; it may still be there
     fusermount3 -uz "$sandbox/run/doc" 2>/dev/null
+    # Helpers the nested session started can outlive it (gvfsd's wsdd did,
+    # holding the caller's output pipe open). They all name the sandbox.
+    pkill -f "$sandbox/" 2>/dev/null
     rm -rf "$sandbox" 2>/dev/null || { sleep 1; rm -rf "$sandbox"; }
 }
 trap cleanup EXIT
@@ -76,6 +81,12 @@ if [ -n "${MAGMA_WITH_DING:-}" ]; then
     echo test > "$sandbox/Desktop/test-file.txt"
     echo "XDG_DESKTOP_DIR=\"$sandbox/Desktop\"" > "$sandbox/config/user-dirs.dirs"
     extra=', "ding@rastersoft.com"'
+fi
+if [ -n "${MAGMA_WITH_PLATTER:-}" ]; then
+    platter=$MAGMA_WITH_PLATTER
+    [ "$platter" = 1 ] && platter=$root/../platter-gnome-shell-extension/extension
+    ln -s "$(realpath "$platter")" "$extensions/platter@sandbranch.github.io"
+    extra="$extra"', "platter@sandbranch.github.io"'
 fi
 
 major=$(gnome-shell --version | grep -o '[0-9]*' | head -1)
